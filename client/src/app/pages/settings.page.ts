@@ -2,7 +2,7 @@
  * settings.page.ts — Setări: numele familiei, codul de invitație, conturile din familie,
  * categoriile de venituri și cheltuieli și încărcarea datelor demonstrative.
  */
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, Injector } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -15,6 +15,8 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { collection, onSnapshot, query, where, type Unsubscribe } from 'firebase/firestore';
 import { ICON_CHOICES } from '../logic/defaults';
+import { Router } from '@angular/router';
+import { TourService } from '../shared/tour.component';
 import { AuthService } from '../core/auth.service';
 import { DataService } from '../core/data.service';
 import { errorMessage } from '../core/errors';
@@ -161,6 +163,16 @@ interface CategoryForm {
       <button mat-stroked-button color="warn" type="button" (click)="clearing.set(true)" [disabled]="busy() || data.txDocs().length === 0"><mat-icon>delete_sweep</mat-icon>Șterge toate datele</button>
     </mat-card>
 
+    <mat-card>
+      <div class="card-head"><h2><mat-icon>restart_alt</mat-icon>Ajutor și pornire de la zero</h2></div>
+      <p class="muted small">Turul ghidat vă arată din nou unde sunt funcțiile principale.</p>
+      <button mat-stroked-button type="button" (click)="tour.start()"><mat-icon>tour</mat-icon>Pornește turul ghidat</button>
+      @if (auth.isAdmin()) {
+        <p class="muted small">„Restart total” aduce familia la starea unui cont nou: se șterg toate tranzacțiile, bugetele, obiectivele, recurentele, regulile de import, membrii fără cont și conversația cu asistentul (pornește o conversație nouă), iar categoriile revin la cele implicite. Rămân doar conturile, familia și codul de invitație. Recomandăm întâi „Exportă backup JSON”.</p>
+        <button mat-flat-button class="danger-btn" type="button" (click)="restarting.set(true); restartText = ''" [disabled]="busy()"><mat-icon>restart_alt</mat-icon>Restart total</button>
+      }
+    </mat-card>
+
     @if (form(); as f) {
       <app-modal [title]="f.id ? 'Modifică categoria' : 'Categorie nouă'" (closed)="form.set(null)">
         <form class="form" (ngSubmit)="saveCategory(f)">
@@ -206,6 +218,22 @@ interface CategoryForm {
         </form>
       </app-modal>
     }
+    @if (restarting()) {
+      <!-- Confirmare mai strictă: utilizatorul scrie RESTART, ca să nu apese din greșeală -->
+      <app-modal title="Restart total?" (closed)="restarting.set(false)">
+        <p>Toate datele familiei se șterg definitiv și aplicația pornește ca la prima utilizare. Operația nu se poate anula.</p>
+        <form class="form" (ngSubmit)="restartAll()">
+        <mat-form-field>
+          <mat-label>Scrieți RESTART pentru confirmare</mat-label>
+          <input matInput name="restartText" [(ngModel)]="restartText" autocomplete="off" autocapitalize="characters" cdkFocusInitial />
+        </mat-form-field>
+        <div class="form-actions">
+          <button mat-button type="button" (click)="restarting.set(false)">Renunță</button>
+          <button mat-flat-button class="danger-btn" type="submit" [disabled]="restartText.trim().toUpperCase() !== 'RESTART' || busy()"><mat-icon>restart_alt</mat-icon>{{ busy() ? 'Se șterge…' : 'Restart total' }}</button>
+        </div>
+        </form>
+      </app-modal>
+    }
     @if (clearing()) {
       <app-confirm title="Ștergi toate datele familiei?" [message]="'Se șterg ' + data.txDocs().length + ' tranzacții, bugetele, obiectivele și membrii fără cont, pentru toată familia. Nu se poate anula.'" (confirm)="clearAll()" (cancel)="clearing.set(false)" />
     }
@@ -237,6 +265,13 @@ export class SettingsPage {
   protected readonly iconChoices = ICON_CHOICES;
   /** Fereastra de confirmare pentru „Șterge toate datele” e deschisă? */
   protected readonly clearing = signal(false);
+  /** Fereastra pentru „Restart total” e deschisă? */
+  protected readonly restarting = signal(false);
+  /** Textul scris în fereastra de confirmare (trebuie să fie RESTART). */
+  protected restartText = '';
+  protected readonly tour = inject(TourService);
+  private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
 
   /** Categoriile împărțite pe coloane: Venituri, Nevoi, Dorințe, Economii. */
   protected readonly columns = computed(() => {
@@ -344,6 +379,26 @@ export class SettingsPage {
       this.toast.show(n ? `Am readăugat ${n} categorii` : 'Toate categoriile implicite există deja');
     } catch (err) {
       this.toast.error(errorMessage(err));
+    }
+  }
+
+  /** „Restart total”, după ce utilizatorul a scris RESTART. La final revede turul ghidat. */
+  protected async restartAll(): Promise<void> {
+    if (this.restartText.trim().toUpperCase() !== 'RESTART') return; // Enter fără cuvântul corect nu face nimic
+    this.busy.set(true);
+    try {
+      await this.data.resetEverything();
+      // „Conversație nouă” la asistent: îl încărcăm la cerere, ca pagina de Setări să nu descarce modulul AI.
+      const { AssistantService } = await import('../core/assistant.service');
+      await this.injector.get(AssistantService).clearHistory();
+      this.restarting.set(false);
+      this.toast.show('Familia a pornit de la zero');
+      await this.router.navigateByUrl('/tablou');
+      this.tour.start();
+    } catch (err) {
+      this.toast.error(errorMessage(err));
+    } finally {
+      this.busy.set(false);
     }
   }
 

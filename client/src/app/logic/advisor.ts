@@ -138,6 +138,8 @@ function normalize(text: string): string {
     .replace(/[ş]/g, 's');
 }
 
+import { APP_GUIDE_FOR_LLM, appHelp } from './app-guide';
+
 /** Tipurile de întrebări pe care le recunoaște motorul local. */
 export type Intent =
   | 'greeting'
@@ -194,6 +196,9 @@ const DISCLAIMER = '_Informații generale, cu scop educativ — nu înlocuiesc s
 
 /** Răspunsul motorului local: alege tipul întrebării și compune un răspuns din cifrele familiei. */
 export function localAnswer(ctx: AdvisorContext, message: string): string {
+  // Întrebările despre folosirea aplicației („Unde adaug o cheltuială?”) au răspuns și fără date.
+  const help = appHelp(message);
+  if (help) return help;
   const intent = detectIntent(message);
   const f = baseFigures(ctx);
   const left = f.income - f.expenses;
@@ -435,4 +440,8 @@ Cum lucrezi:
 - Ții cont de componența familiei (adulți, copii, vârste) când faci recomandări.
 - Despre investiții dai doar informații generale, educative: ordinea priorităților (datorii scumpe, fond de urgență de 3–6 luni, apoi investiții pe termen lung), diversificare, costuri, orizont de timp și riscuri. Nu recomanzi acțiuni, fonduri sau produse anume ca fiind potrivite pentru ei și nu promiți randamente; pentru decizii personalizate îi îndrumi către un consultant financiar autorizat.
 - Dacă luna analizată este în curs, ții cont că datele ei sunt parțiale și te sprijini pe media lunilor complete.
-- Răspunsurile sunt scurte: cel mult 200 de cuvinte, cu liste cu liniuță și **bold** pentru cifrele importante. Fără tabele și fără titluri.`;
+- Răspunsurile sunt scurte: cel mult 200 de cuvinte, cu liste cu liniuță și **bold** pentru cifrele importante. Fără tabele și fără titluri.
+- Răspunzi și la întrebări despre folosirea aplicației („unde găsesc...”, „cum adaug...”), cu drumul exact până la buton, folosind doar ghidul de mai jos. Nu inventa butoane sau pagini care nu apar în ghid.
+
+Ghidul aplicației Pușculița:
+${APP_GUIDE_FOR_LLM}`;

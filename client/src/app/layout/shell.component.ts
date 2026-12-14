@@ -22,6 +22,7 @@ import { filter, map } from 'rxjs';
 import { AuthService } from '../core/auth.service';
 import { DataService } from '../core/data.service';
 import { MonthService, ThemeService } from '../core/state.service';
+import { TourComponent, TourService } from '../shared/tour.component';
 import { TransactionFormComponent } from '../shared/transaction-form.component';
 
 interface NavItem {
@@ -38,7 +39,7 @@ interface InstallPromptEvent extends Event {
 @Component({
   selector: 'app-shell',
   imports: [
-    RouterOutlet, RouterLink, RouterLinkActive, TransactionFormComponent,
+    RouterOutlet, RouterLink, RouterLinkActive, TransactionFormComponent, TourComponent,
     MatSidenavModule, MatToolbarModule, MatListModule, MatIconModule, MatButtonModule, MatMenuModule, MatTooltipModule, MatDividerModule,
   ],
   template: `
@@ -53,7 +54,7 @@ interface InstallPromptEvent extends Event {
         </a>
         <mat-nav-list class="nav">
           @for (item of nav; track item.path) {
-            <a mat-list-item [routerLink]="item.path" routerLinkActive #rla="routerLinkActive" [activated]="rla.isActive" (click)="handset() && drawer.close()">
+            <a mat-list-item [routerLink]="item.path" [attr.data-tour]="'nav-' + item.path.slice(1)" routerLinkActive #rla="routerLinkActive" [activated]="rla.isActive" (click)="handset() && drawer.close()">
               <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
               <span matListItemTitle>{{ item.label }}</span>
             </a>
@@ -67,9 +68,9 @@ interface InstallPromptEvent extends Event {
       <mat-sidenav-content class="main">
         <mat-toolbar class="topbar">
           @if (handset()) {
-            <button mat-icon-button type="button" (click)="drawer.toggle()" aria-label="Meniu"><mat-icon>menu</mat-icon></button>
+            <button mat-icon-button type="button" (click)="drawer.toggle()" aria-label="Meniu" data-tour="menu"><mat-icon>menu</mat-icon></button>
           }
-          <div class="month-picker" role="group" aria-label="Luna selectată">
+          <div class="month-picker" data-tour="month" role="group" aria-label="Luna selectată">
             <button mat-icon-button type="button" (click)="month.prev()" matTooltip="Luna anterioară" aria-label="Luna anterioară"><mat-icon>chevron_left</mat-icon></button>
             <span class="month-label"><mat-icon>calendar_month</mat-icon>{{ month.label() }}</span>
             <button mat-icon-button type="button" (click)="month.next()" [disabled]="month.isCurrent()" matTooltip="Luna următoare" aria-label="Luna următoare"><mat-icon>chevron_right</mat-icon></button>
@@ -79,12 +80,12 @@ interface InstallPromptEvent extends Event {
           </div>
           <span class="spacer"></span>
           @if (!handset()) {
-            <button mat-flat-button type="button" class="add-btn" (click)="adding.set(true)" aria-label="Tranzacție nouă"><mat-icon>add</mat-icon><span class="btn-text">Tranzacție</span></button>
+            <button mat-flat-button type="button" class="add-btn" data-tour="add" (click)="adding.set(true)" aria-label="Tranzacție nouă"><mat-icon>add</mat-icon><span class="btn-text">Tranzacție</span></button>
           }
-          <button mat-icon-button type="button" (click)="theme.toggle()" [matTooltip]="theme.dark() ? 'Mod luminos' : 'Mod întunecat'" [attr.aria-label]="theme.dark() ? 'Mod luminos' : 'Mod întunecat'">
+          <button mat-icon-button type="button" data-tour="theme" (click)="theme.toggle()" [matTooltip]="theme.dark() ? 'Mod luminos' : 'Mod întunecat'" [attr.aria-label]="theme.dark() ? 'Mod luminos' : 'Mod întunecat'">
             <mat-icon>{{ theme.dark() ? 'light_mode' : 'dark_mode' }}</mat-icon>
           </button>
-          <button mat-icon-button type="button" class="account-btn" [matMenuTriggerFor]="account" [matTooltip]="auth.user()?.name ?? ''" aria-label="Contul meu">
+          <button mat-icon-button type="button" class="account-btn" data-tour="account" [matMenuTriggerFor]="account" [matTooltip]="auth.user()?.name ?? ''" aria-label="Contul meu">
             <span class="avatar">{{ initials() }}</span>
           </button>
           <mat-menu #account="matMenu" xPosition="before">
@@ -95,6 +96,7 @@ interface InstallPromptEvent extends Event {
             </div>
             <mat-divider />
             <a mat-menu-item routerLink="/setari"><mat-icon>settings</mat-icon>Setări</a>
+            <button mat-menu-item type="button" (click)="tour.start()"><mat-icon>tour</mat-icon>Tur ghidat</button>
             @if (installEvent()) {
               <button mat-menu-item type="button" (click)="install()"><mat-icon>install_mobile</mat-icon>Instalează aplicația</button>
             }
@@ -116,15 +118,18 @@ interface InstallPromptEvent extends Event {
       <!-- Bara de jos, doar pe telefon: paginile folosite des + butonul „+” -->
       <nav class="bottom-nav" aria-label="Navigare rapidă">
         @for (item of bottomNav; track item.path) {
-          <a [routerLink]="item.path" routerLinkActive="active" [attr.aria-label]="item.label">
+          <a [routerLink]="item.path" routerLinkActive="active" [attr.aria-label]="item.label" [attr.data-tour]="'bottom-' + item.path.slice(1)">
             <mat-icon>{{ item.icon }}</mat-icon><span>{{ item.short }}</span>
           </a>
           @if ($index === 1) {
-            <button type="button" class="bottom-add" (click)="adding.set(true)" aria-label="Tranzacție nouă"><mat-icon>add</mat-icon></button>
+            <button type="button" class="bottom-add" data-tour="add-mobile" (click)="adding.set(true)" aria-label="Tranzacție nouă"><mat-icon>add</mat-icon></button>
           }
         }
       </nav>
     }
+
+    <!-- Turul ghidat (tutorialul): se afișează peste tot restul când e pornit -->
+    <app-tour />
 
     @if (adding()) {
       <app-transaction-form (closed)="adding.set(false)" (saved)="adding.set(false)" />
@@ -135,6 +140,7 @@ export class ShellComponent {
   protected readonly auth = inject(AuthService);
   protected readonly month = inject(MonthService);
   protected readonly theme = inject(ThemeService);
+  protected readonly tour = inject(TourService);
   // Injectat aici ca să pornească ascultarea datelor familiei imediat după autentificare.
   private readonly data = inject(DataService);
 
@@ -184,6 +190,9 @@ export class ShellComponent {
       window.removeEventListener('offline', setOnline);
       window.removeEventListener('beforeinstallprompt', onInstall);
     });
+    // Prima intrare a utilizatorului: pornim turul ghidat (o singură dată).
+    const uid = this.auth.user()?.id;
+    if (uid) this.tour.startOnce(uid);
     // Conținutul se derulează în mat-sidenav-content, deci revenim sus la fiecare pagină nouă.
     inject(Router)
       .events.pipe(filter((e) => e instanceof NavigationEnd), takeUntilDestroyed())

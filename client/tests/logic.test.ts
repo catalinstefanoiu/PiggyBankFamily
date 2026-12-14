@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { Category, Member, MerchantRule, RecurringDoc, TxDoc } from '../src/app/core/models';
 import { buildContext, detectIntent, localAnswer } from '../src/app/logic/advisor';
+import { appHelp } from '../src/app/logic/app-guide';
 import { exportCsv, guessCategoryCode, parseAmount, parseCsv, parseDate, planImport, suggestRuleKeyword } from '../src/app/logic/csv';
 import { DEFAULT_CATEGORIES, newInviteCode } from '../src/app/logic/defaults';
 import { generateDemo } from '../src/app/logic/demo';
@@ -245,5 +246,19 @@ describe('Tranzacții recurente și reguli CSV personalizate', () => {
     assert.equal(rows[0].category_id, 'alimente');
     assert.equal(rows[0].matchedBy, 'rule');
     assert.equal(suggestRuleKeyword('BRUTARIA ARTIZANALA 123 SRL'), 'brutaria artizanala');
+  });
+});
+
+describe('Ghidul aplicației (asistent)', () => {
+  it('explică unde se găsesc funcțiile, cu sau fără diacritice', () => {
+    assert.match(appHelp('De unde adaug o cheltuială?') ?? '', /\+ Tranzacție/);
+    assert.match(appHelp('unde gasesc optiunea de import extras?') ?? '', /Importă extras CSV/);
+    assert.match(appHelp('Cum invit pe sotia mea in familie?') ?? '', /cod/);
+    assert.match(appHelp('Unde găsesc tranzacțiile recurente?') ?? '', /Recurente/);
+  });
+  it('lasă întrebările despre bani motorului financiar', () => {
+    assert.equal(appHelp('Unde cheltuim prea mult?'), null);
+    assert.equal(appHelp('Cum ne facem un fond de urgenta'), null);
+    assert.equal(appHelp('Ce am putea reduce luna asta?'), null);
   });
 });

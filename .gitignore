@@ -4,3 +4,10 @@ dist/
 server/data/
 .env
 *.log
+
+# Cache-ul local al Firebase CLI (se regenerează la fiecare deploy)
+.firebase/
+# Jurnalele emulatoarelor Firebase
+firebase-debug.log
+firestore-debug.log
+ui-debug.log

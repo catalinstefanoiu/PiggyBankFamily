@@ -108,9 +108,13 @@ export class AssistantService {
 
   /** Șterge tot istoricul conversației utilizatorului. */
   async clearHistory(): Promise<void> {
+    this.history.set([]); // ecranul se golește imediat, fără să așteptăm serverul
     const snap = await getDocs(this.chatCol());
-    const batch = writeBatch(db);
-    snap.docs.forEach((d) => batch.delete(d.ref));
-    await batch.commit();
+    // Câte 400 de ștergeri pe lot (Firestore acceptă maximum 500 de operații într-un lot).
+    for (let i = 0; i < snap.docs.length; i += 400) {
+      const batch = writeBatch(db);
+      snap.docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
+      await batch.commit();
+    }
   }
 }

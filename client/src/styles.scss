@@ -154,6 +154,9 @@ mat-icon.inline, .mat-icon.inline { font-size: 18px; width: 18px; height: 18px; 
 .month-label { display: inline-flex; align-items: center; gap: 6px; min-width: 170px; justify-content: center; font-size: 0.98rem; font-weight: 500; text-transform: capitalize; }
 .month-label .mat-icon { color: var(--mat-sys-primary); font-size: 20px; width: 20px; height: 20px; }
 .account-btn { margin-left: 4px; }
+/* Butonul are 8px padding, iar avatarul (34px) nu încăpea în cei 24px rămași și cobora; îl centrăm fără padding */
+.account-btn.mat-mdc-icon-button { padding: 0; display: inline-grid; place-items: center; }
+.account-btn .avatar { line-height: 1; }
 .avatar {
   width: 34px; height: 34px; border-radius: 50%; background: var(--mat-sys-tertiary); color: var(--mat-sys-on-tertiary);
   display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.82rem; flex-shrink: 0;
@@ -582,3 +585,20 @@ html.dark {
 .tx-icon .mat-icon { font-size: 22px; width: 22px; height: 22px; color: var(--mat-sys-primary); }
 .goal-icon .mat-icon { font-size: 26px; width: 26px; height: 26px; color: var(--mat-sys-primary); }
 .mat-mdc-option .cat-icon.mat-icon { margin-right: 10px; }
+
+/* ----- Turul ghidat (shared/tour.component.ts) ----- */
+.tour-layer { position: fixed; inset: 0; z-index: 2000; }
+.tour-dim { position: fixed; inset: 0; background: rgb(0 0 0 / 0.55); }
+/* Spotul: transparent înăuntru, cu o umbră uriașă care întunecă tot restul ecranului */
+.tour-spot { position: fixed; border-radius: 14px; box-shadow: 0 0 0 9999px rgb(0 0 0 / 0.55), 0 0 0 3px var(--mat-sys-primary) inset; transition: all 0.25s ease; pointer-events: none; }
+.tour-card { position: fixed; width: min(340px, calc(100vw - 24px)); background: var(--mat-sys-surface-container-high); color: var(--mat-sys-on-surface); border-radius: 18px; padding: 16px 16px 10px; box-shadow: 0 12px 32px rgb(0 0 0 / 0.3); transition: top 0.25s ease, left 0.25s ease; }
+.tour-card.centered { top: 50% !important; transform: translateY(-50%); }
+.tour-card p { margin: 8px 0 6px; font-size: 0.92rem; line-height: 1.45; }
+.tour-head { display: flex; align-items: center; gap: 10px; font-size: 1.02rem; }
+.tour-icon { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: var(--mat-sys-primary-container); color: var(--mat-sys-on-primary-container); flex-shrink: 0; }
+.tour-foot { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+/* Săgeata: un pătrat rotit care iese din marginea cardului spre element */
+.tour-arrow { position: absolute; top: -9px; width: 18px; height: 18px; background: inherit; transform: rotate(45deg); border-radius: 3px; }
+.tour-card.above .tour-arrow { top: auto; bottom: -9px; }
+.mat-mdc-unelevated-button.danger-btn:not(:disabled) { background-color: var(--mat-sys-error) !important; color: var(--mat-sys-on-error) !important; }
+.danger-btn.mat-mdc-unelevated-button:disabled { opacity: 0.45; }

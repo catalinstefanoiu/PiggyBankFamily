@@ -581,6 +581,24 @@ export class DataService {
     return n;
   }
 
+  /**
+   * „Restart total”: familia pornește de la zero, ca un cont nou.
+   * Pe lângă ce șterge `clearAllData`, șterge și regulile de import, toate categoriile
+   * (care apoi se recreează cele implicite, cu numele și iconițele originale)
+   * (conversația cu asistentul se golește separat, din Setări). Rămân conturile, familia și codul de invitație.
+   */
+  async resetEverything(): Promise<void> {
+    await this.clearAllData();
+    const refs = [
+      ...this.merchantRules().map((r) => doc(this.col('rules'), r.id)),
+      ...this.categories().map((c) => doc(this.col('categories'), c.id)),
+    ];
+    await this.commitInChunks(refs, (batch, ref) => batch.delete(ref));
+    await this.commitInChunks(DEFAULT_CATEGORIES, (batch, c) => batch.set(doc(this.col('categories')), c));
+    // Conversația cu asistentul o golește pagina de Setări prin AssistantService.clearHistory()
+    // (exact ca butonul „Conversație nouă”), ca să nu încărcăm aici modulul AI.
+  }
+
   // ===================== Backup JSON =====================
 
   /** Construiește un pachet JSON cu toate datele financiare ale familiei (fără parole/e-mailuri). */
