@@ -1,0 +1,584 @@
+// styles.scss — stilurile globale ale aplicației (valabile pe toate paginile).
+// Conține: tema Angular Material (culori, fonturi), aspectul ramei (meniu, bara de sus),
+// cardurile, tabelele, graficele, asistentul și regulile pentru ecrane mici (@media).
+// Sintaxa este SCSS: CSS cu variabile și reguli „imbricate” (una în alta).
+// ===== Pușculița — temă Angular Material (M3) + stiluri globale =====
+@use '@angular/material' as mat;
+@use './theme-colors' as brand; // paletă generată din culoarea aplicației (#0f766e) cu `ng generate @angular/material:theme-color`
+
+// Culori pentru date (grafice, stări) — aceleași ca în graficele Chart.js.
+$series-income: #257de0;
+$series-expense: #f47230;
+$series-save: #00b894;
+$status-good: #0aac23;
+$status-good-text: #006c10;
+$status-warning: #fbb315;
+$status-warning-text: #8a5a00;
+$status-critical: #dc3c3d;
+$status-critical-text: #b42318;
+
+html {
+  color-scheme: light;
+  @include mat.theme((
+    color: (
+      primary: brand.$primary-palette,
+      tertiary: brand.$tertiary-palette,
+      theme-type: light,
+    ),
+    typography: (
+      plain-family: Roboto,
+      brand-family: Roboto,
+      bold-weight: 700,
+      medium-weight: 500,
+      regular-weight: 400,
+    ),
+    density: 0,
+  ));
+
+  @include mat.card-overrides((
+    outlined-container-color: var(--mat-sys-surface),
+    outlined-container-shape: 16px,
+    outlined-outline-color: var(--mat-sys-outline-variant),
+  ));
+  @include mat.sidenav-overrides((
+    container-background-color: var(--mat-sys-surface-container),
+    container-shape: 0,
+    container-width: 268px,
+    content-background-color: var(--mat-sys-surface-container-low),
+  ));
+  @include mat.toolbar-overrides((
+    container-background-color: transparent,
+    container-text-color: var(--mat-sys-on-surface),
+  ));
+  @include mat.list-overrides((
+    active-indicator-color: var(--mat-sys-secondary-container),
+    active-indicator-shape: 28px,
+  ));
+  @include mat.progress-bar-overrides((
+    track-height: 8px,
+    active-indicator-height: 8px,
+    track-shape: 4px,
+    track-color: var(--mat-sys-surface-container-highest),
+  ));
+  @include mat.table-overrides((
+    background-color: var(--mat-sys-surface),
+    header-headline-color: var(--mat-sys-on-surface-variant),
+    row-item-outline-color: var(--mat-sys-outline-variant),
+  ));
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  font-family: Roboto, system-ui, 'Segoe UI', sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--mat-sys-on-surface);
+  background: var(--mat-sys-surface-container-low);
+}
+h1, h2, h3 { margin: 0; line-height: 1.25; }
+h1 { font-size: 1.75rem; font-weight: 500; letter-spacing: -0.01em; }
+h2 { font-size: 1.05rem; font-weight: 500; }
+h3 { font-size: 1rem; font-weight: 500; }
+h3.sub { margin: 18px 0 8px; font-size: 0.78rem; color: var(--mat-sys-on-surface-variant); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; }
+p { margin: 0 0 8px; }
+a { color: var(--mat-sys-primary); }
+.muted { color: var(--mat-sys-on-surface-variant); }
+.small { font-size: 0.85rem; }
+.nowrap { white-space: nowrap; }
+.income { color: $status-good-text; }
+.spacer { flex: 1; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.empty { padding: 18px 0; text-align: center; }
+.loading { padding: 80px; display: flex; justify-content: center; }
+mat-icon.inline, .mat-icon.inline { font-size: 18px; width: 18px; height: 18px; vertical-align: -4px; }
+
+// ----- Butoane și formulare -----
+.mat-mdc-button-base .mat-icon { margin-right: 2px; }
+.block { width: 100%; }
+.danger.mat-mdc-unelevated-button {
+  @include mat.button-overrides((filled-container-color: var(--mat-sys-error), filled-label-text-color: var(--mat-sys-on-error)));
+}
+.form { display: flex; flex-direction: column; gap: 14px; }
+.form .mat-mdc-form-field { width: 100%; }
+.row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+.row-2.icon-name { grid-template-columns: 110px 1fr; }
+.form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.form-error { display: flex; align-items: center; gap: 6px; color: var(--mat-sys-error); font-size: 0.9rem; margin: 0; }
+.form-info { display: flex; align-items: center; gap: 6px; color: var(--mat-sys-primary); font-size: 0.9rem; margin: 0; }
+.setup-warning { padding: 12px 16px 0; align-items: flex-start; }
+.emulator-note { display: flex; align-items: center; gap: 6px; padding: 12px 16px 0; margin: 0; }
+.mat-button-toggle-group.full { display: flex; width: 100%; }
+.mat-button-toggle-group.full .mat-button-toggle { flex: 1; }
+.mat-button-toggle .mat-icon { font-size: 20px; width: 20px; height: 20px; vertical-align: -5px; }
+.dense { @include mat.theme((density: -3)); }
+.file-pick { display: flex; align-items: center; gap: 12px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 8px; font-size: 0.8rem; font-weight: 500;
+  background: var(--mat-sys-surface-container-high); color: var(--mat-sys-on-surface-variant);
+  .mat-icon { font-size: 16px; width: 16px; height: 16px; }
+}
+.chip.good { background: #e3f6e6; color: $status-good-text; }
+
+// ----- Structura: meniu lateral + bara de sus -----
+.layout { height: 100vh; } // conținutul (mat-sidenav-content) se derulează, meniul și bara de sus rămân pe loc
+.sidebar { border-right: 0; }
+.sidebar .mat-drawer-inner-container { display: flex; flex-direction: column; padding: 16px 12px; }
+.brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--mat-sys-on-surface); padding: 6px 10px 20px; }
+.brand-logo {
+  width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; flex-shrink: 0;
+  background: var(--mat-sys-primary); color: var(--mat-sys-on-primary);
+  .mat-icon { font-size: 28px; width: 28px; height: 28px; }
+}
+.brand strong { display: block; font-size: 1.2rem; font-weight: 700; letter-spacing: -0.01em; }
+.brand small { color: var(--mat-sys-on-surface-variant); font-size: 0.8rem; }
+.brand.big { padding: 0; }
+.brand.big .brand-logo { width: 56px; height: 56px; border-radius: 18px; .mat-icon { font-size: 34px; width: 34px; height: 34px; } }
+.brand.big strong { font-size: 1.8rem; }
+.nav { flex: 1; padding-top: 0; }
+.nav .mat-mdc-list-item { border-radius: 28px; margin-bottom: 2px; }
+.nav .mat-mdc-list-item .mat-icon { color: var(--mat-sys-on-surface-variant); }
+.nav .mdc-list-item--activated .mat-icon,
+.nav .mdc-list-item--activated .mdc-list-item__primary-text { color: var(--mat-sys-on-secondary-container); font-weight: 500; }
+.sidebar-foot { padding: 12px 10px 0; border-top: 1px solid var(--mat-sys-outline-variant); }
+
+.main { display: flex; flex-direction: column; }
+.topbar {
+  position: sticky; top: 0; z-index: 5; gap: 8px; padding: 0 24px;
+  background: color-mix(in srgb, var(--mat-sys-surface-container-low) 88%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+.month-picker { display: flex; align-items: center; gap: 2px; background: var(--mat-sys-surface); border: 1px solid var(--mat-sys-outline-variant); border-radius: 28px; padding: 2px 4px; }
+.month-label { display: inline-flex; align-items: center; gap: 6px; min-width: 170px; justify-content: center; font-size: 0.98rem; font-weight: 500; text-transform: capitalize; }
+.month-label .mat-icon { color: var(--mat-sys-primary); font-size: 20px; width: 20px; height: 20px; }
+.account-btn { margin-left: 4px; }
+.avatar {
+  width: 34px; height: 34px; border-radius: 50%; background: var(--mat-sys-tertiary); color: var(--mat-sys-on-tertiary);
+  display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.82rem; flex-shrink: 0;
+}
+.avatar.big { width: 52px; height: 52px; font-size: 1.25rem; color: #fff; }
+.menu-user { padding: 8px 16px 12px; display: flex; flex-direction: column; min-width: 220px; }
+.menu-user small { color: var(--mat-sys-on-surface-variant); }
+.content { padding: 24px 28px 56px; max-width: 1320px; width: 100%; }
+
+.page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 22px; flex-wrap: wrap; }
+.page-head .muted { margin: 6px 0 0; }
+.actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+// ----- Carduri -----
+.content .mat-mdc-card, .auth-card.mat-mdc-card { padding: 20px 22px; margin-bottom: 18px; }
+.card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; min-height: 40px; }
+.card-head > a, .card-head > button { white-space: nowrap; }
+.card-head h2 { display: flex; align-items: center; gap: 10px; }
+.card-head h2 .mat-icon { color: var(--mat-sys-primary); }
+.card-actions { display: flex; gap: 6px; margin-top: auto; padding-top: 12px; flex-wrap: wrap; align-items: center; }
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-bottom: 18px; }
+.grid-2 > .mat-mdc-card { margin-bottom: 0 !important; }
+
+// ----- Indicatori (KPI) -----
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 18px; }
+.kpis.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.kpis .mat-mdc-card.kpi { margin-bottom: 0; padding: 16px 18px; gap: 2px; }
+.kpi-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.kpi-label { color: var(--mat-sys-on-surface-variant); font-size: 0.86rem; font-weight: 500; }
+.kpi-icon { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--mat-sys-primary-container); color: var(--mat-sys-on-primary-container); }
+.kpi-icon[data-tone='income'] { background: #e3effc; color: #1a5fae; }
+.kpi-icon[data-tone='expense'] { background: #fdeee5; color: #b34f17; }
+.kpi-icon[data-tone='save'] { background: #ddf6ef; color: #00775f; }
+.kpi-value { font-size: 1.7rem; font-weight: 700; letter-spacing: -0.02em; }
+.kpi-delta { font-size: 0.8rem; color: var(--mat-sys-on-surface-variant); }
+.kpi-delta.up, .down-good { color: $status-good-text; }
+.up-bad { color: $status-critical-text; }
+
+// ----- Observații -----
+.insights { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.insight { display: flex; gap: 12px; padding: 12px 14px; border-radius: 12px; background: var(--mat-sys-surface-container-low); border-left: 4px solid var(--mat-sys-outline); }
+.insight[data-level='critical'] { border-left-color: $status-critical; background: #fdf1f1; .insight-icon { color: $status-critical; } }
+.insight[data-level='warning'] { border-left-color: $status-warning; background: #fff8e8; .insight-icon { color: #c98a00; } }
+.insight[data-level='tip'] { border-left-color: $series-income; background: #f0f6fd; .insight-icon { color: $series-income; } }
+.insight[data-level='good'] { border-left-color: $status-good; background: #eef9f0; .insight-icon { color: $status-good; } }
+.insight-icon { flex-shrink: 0; margin-top: 1px; }
+.insight-title { font-weight: 500; margin: 0 0 2px; }
+.insight-text { margin: 0 0 6px; font-size: 0.9rem; }
+
+// ----- Regula 50/30/20 -----
+.rule { margin-bottom: 18px; }
+.rule-head { display: flex; justify-content: space-between; font-weight: 500; font-size: 0.9rem; margin-bottom: 6px; }
+.rule-bar { position: relative; display: flex; gap: 2px; height: 22px; border-radius: 6px; overflow: hidden; background: var(--mat-sys-surface-container-highest); }
+.rule-bar .seg { display: block; height: 100%; }
+.seg.needs, .dot.needs { background: $series-income; }
+.seg.wants, .dot.wants { background: $series-expense; }
+.seg.savings, .dot.savings { background: $series-save; }
+.rule-bar .target { position: absolute; top: -2px; bottom: -2px; width: 2px; background: #191919; opacity: 0.55; }
+.rule-legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px; font-size: 0.85rem; }
+.rule-legend em { color: var(--mat-sys-on-surface-variant); font-style: normal; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+
+// ----- Progres bugete și obiective (mat-progress-bar) -----
+.status-bar[data-status='ok'] { @include mat.progress-bar-overrides((active-indicator-color: $status-good)); }
+.status-bar[data-status='aproape'] { @include mat.progress-bar-overrides((active-indicator-color: $status-warning)); }
+.status-bar[data-status='depasit'] { @include mat.progress-bar-overrides((active-indicator-color: $status-critical)); }
+.progress-meta { display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--mat-sys-on-surface-variant); margin-top: 6px; }
+.status-label { display: inline-flex; align-items: center; gap: 4px; .mat-icon { font-size: 16px; width: 16px; height: 16px; } }
+.status-label[data-status='ok'] .mat-icon { color: $status-good; }
+.status-label[data-status='depasit'] { color: $status-critical-text; font-weight: 700; }
+.status-label[data-status='aproape'] { color: $status-warning-text; font-weight: 700; }
+.warn-text { display: flex; align-items: center; gap: 4px; color: $status-warning-text; font-size: 0.82rem; .mat-icon { font-size: 16px; width: 16px; height: 16px; } }
+.budget-line { margin-bottom: 14px; }
+.budget-name { display: block; font-weight: 500; font-size: 0.9rem; margin-bottom: 6px; }
+.budget-row { display: grid; grid-template-columns: minmax(220px, 1.2fr) 2fr 190px; gap: 20px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--mat-sys-outline-variant); }
+.budget-row:last-child { border-bottom: 0; }
+.budget-cat { display: flex; align-items: center; gap: 12px; }
+.budget-cat strong { display: block; font-weight: 500; }
+.budget-input input { text-align: right; }
+
+// ----- Tranzacții și tabele -----
+.mat-mdc-card.filters { display: grid; grid-template-columns: repeat(3, 1fr) 2fr; gap: 12px; padding: 14px 16px; }
+.summary-line { display: flex; gap: 24px; margin: 0 4px 12px; color: var(--mat-sys-on-surface-variant); font-size: 0.9rem; flex-wrap: wrap; }
+.summary-line span { display: inline-flex; align-items: center; gap: 6px; }
+.summary-line .mat-icon { font-size: 18px; width: 18px; height: 18px; }
+.content .mat-mdc-card.table-card { padding: 0; overflow: hidden; position: relative; }
+.table-progress { position: absolute; top: 0; left: 0; right: 0; z-index: 2; }
+.mat-mdc-table { width: 100%; }
+.mat-mdc-header-cell { font-weight: 700; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.mat-mdc-header-cell.num, .mat-mdc-cell.num, .mat-mdc-footer-cell.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mat-mdc-header-cell.num .mat-sort-header-container { justify-content: flex-end; }
+.mat-mdc-header-cell.num .mat-sort-header-position-before { justify-content: flex-start; } // rând inversat: săgeata înaintea textului
+.mat-mdc-table.compact .mat-mdc-row, .mat-mdc-table.compact .mat-mdc-header-row { height: 40px; }
+.mat-mdc-footer-row { background: var(--mat-sys-surface-container-low); }
+.amount { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.row-actions { white-space: nowrap; text-align: right; width: 104px; }
+.member-tag { display: inline-flex; align-items: center; gap: 6px; }
+.member-tag i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.tx-mini { list-style: none; margin: 0; padding: 0; }
+.tx-mini li { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--mat-sys-outline-variant); }
+.tx-mini li:last-child { border-bottom: 0; }
+.tx-icon { width: 38px; height: 38px; border-radius: 12px; background: var(--mat-sys-surface-container-high); display: inline-flex; align-items: center; justify-content: center; font-size: 1.15rem; flex-shrink: 0; }
+.tx-main { flex: 1; min-width: 0; }
+.tx-main strong { display: block; font-weight: 500; font-size: 0.92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-main small { color: var(--mat-sys-on-surface-variant); }
+.import-result { background: #eef9f0; border-radius: 12px; padding: 10px 14px; p:first-child { display: flex; align-items: center; gap: 6px; } }
+
+// ----- Familie -----
+.members-grid, .goals-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 16px; margin-bottom: 18px; }
+.goals-grid { grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); }
+.members-grid .mat-mdc-card, .goals-grid .mat-mdc-card { margin: 0 !important; }
+.member-head, .goal-head { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+.member-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 8px; }
+.member-stats dt { font-size: 0.78rem; color: var(--mat-sys-on-surface-variant); }
+.member-stats dd { margin: 0; font-weight: 700; font-size: 1.1rem; }
+.invite-code { font-size: 1.9rem; font-weight: 700; letter-spacing: 0.22em; color: var(--mat-sys-on-primary-container); background: var(--mat-sys-primary-container); border-radius: 14px; padding: 10px 18px; display: inline-block; margin: 6px 0 10px; }
+.colors { border: 0; padding: 0; margin: 0; display: flex; gap: 10px; flex-wrap: wrap; }
+.colors legend { font-size: 0.88rem; font-weight: 500; margin-bottom: 8px; }
+.color-dot {
+  width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--mat-sys-surface); box-shadow: 0 0 0 1px var(--mat-sys-outline-variant);
+  cursor: pointer; display: grid; place-items: center; color: #fff; padding: 0;
+  .mat-icon { font-size: 18px; width: 18px; height: 18px; }
+}
+.color-dot.active { box-shadow: 0 0 0 2px var(--mat-sys-on-surface); }
+
+// ----- Obiective și simulator -----
+.goal-card { display: flex; flex-direction: column; }
+.goal-icon { font-size: 1.7rem; width: 52px; height: 52px; border-radius: 16px; background: var(--mat-sys-primary-container); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.goal-amounts { display: flex; align-items: baseline; gap: 6px; margin-bottom: 10px; }
+.goal-amounts strong { font-size: 1.4rem; }
+.goal-pct { margin-left: auto; font-weight: 700; color: var(--mat-sys-primary); }
+.goal-bar { margin-bottom: 12px; }
+.goal-plan { display: flex; gap: 6px; align-items: flex-start; .mat-icon { font-size: 18px; width: 18px; height: 18px; color: var(--mat-sys-primary); margin-top: 1px; } }
+.sim-layout { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 28px; }
+.slider-field { display: flex; flex-direction: column; font-size: 0.9rem; }
+.slider-field .mat-mdc-slider { width: 100%; margin-left: 0; margin-right: 0; }
+.sim-results { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.sim-results div { background: var(--mat-sys-surface-container-low); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; }
+.sim-results strong { font-size: 1.15rem; }
+.presets { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.disclaimer { margin-top: 12px; }
+
+// ----- Asistent AI -----
+.assistant-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.content .mat-mdc-card.chat { display: flex; flex-direction: column; height: calc(100vh - 200px); min-height: 540px; margin: 0; }
+.content .mat-mdc-card.insights-card { margin: 0; max-height: calc(100vh - 200px); min-height: 540px; overflow-y: auto; }
+.chat-log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 4px 4px 12px; }
+.chat-empty { text-align: center; margin: auto; max-width: 440px; }
+.chat-hero {
+  display: inline-grid; place-items: center; width: 72px; height: 72px; border-radius: 24px; margin-bottom: 12px;
+  background: var(--mat-sys-primary-container); color: var(--mat-sys-on-primary-container);
+  .mat-icon { font-size: 38px; width: 38px; height: 38px; }
+}
+.msg { display: flex; gap: 10px; align-items: flex-start; }
+.msg.user { justify-content: flex-end; }
+.msg-avatar { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--mat-sys-primary); color: var(--mat-sys-on-primary); flex-shrink: 0; .mat-icon { font-size: 20px; width: 20px; height: 20px; } }
+.bubble { max-width: 82%; padding: 12px 16px; border-radius: 18px; background: var(--mat-sys-surface-container-high); font-size: 0.93rem; }
+.bubble p { margin: 0 0 8px; }
+.bubble p:last-child, .bubble ul:last-child { margin-bottom: 0; }
+.bubble ul, .bubble ol { margin: 0 0 8px; padding-left: 20px; }
+.bubble li { margin-bottom: 4px; }
+.msg.user .bubble { background: var(--mat-sys-primary); color: var(--mat-sys-on-primary); border-bottom-right-radius: 6px; }
+.msg:not(.user) .bubble { border-bottom-left-radius: 6px; }
+.typing { display: flex; gap: 4px; padding: 16px 18px; }
+.typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--mat-sys-on-surface-variant); animation: blink 1.2s infinite; }
+.typing i:nth-child(2) { animation-delay: 0.2s; }
+.typing i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes blink { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
+.suggestions { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 0; border-top: 1px solid var(--mat-sys-outline-variant); }
+.suggest.mat-mdc-outlined-button { border-radius: 8px; height: 32px; font-size: 0.84rem; }
+.chat-input { display: flex; gap: 10px; align-items: center; }
+.chat-input .grow { flex: 1; }
+.chip-ai { @include mat.chips-overrides((outline-color: var(--mat-sys-primary), label-text-color: var(--mat-sys-primary))); }
+
+// ----- Rapoarte -----
+.changes { list-style: none; padding: 0; margin: 0; }
+.changes li { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--mat-sys-outline-variant); font-variant-numeric: tabular-nums; }
+.change-val { display: inline-flex; align-items: center; gap: 2px; font-weight: 500; .mat-icon { font-size: 16px; width: 16px; height: 16px; } }
+.share { width: 110px; height: 8px; background: var(--mat-sys-surface-container-highest); border-radius: 999px; overflow: hidden; }
+.share span { display: block; height: 100%; background: $series-income; border-radius: 999px; }
+
+// ----- Setări -----
+.cat-columns { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+.cat-columns h3.sub { margin-top: 0; }
+.cat-list { list-style: none; margin: 0; padding: 0; }
+.cat-list li { display: grid; grid-template-columns: 1fr auto auto auto; align-items: center; gap: 0 2px; font-size: 0.9rem; border-bottom: 1px solid var(--mat-sys-outline-variant); }
+
+// ----- Dialoguri și notificări -----
+.dialog-head { display: flex; align-items: center; padding-right: 14px; }
+.dialog-head .mat-mdc-dialog-title { flex: 1; }
+.snack-error { @include mat.snack-bar-overrides((container-color: var(--mat-sys-error-container), supporting-text-color: var(--mat-sys-on-error-container), button-color: var(--mat-sys-error))); }
+
+// ----- Autentificare -----
+.auth-page {
+  min-height: 100vh; display: grid; grid-template-columns: 1.1fr 1fr; align-items: center; gap: 48px; padding: 40px 6vw;
+  background: radial-gradient(circle at 15% 20%, var(--mat-sys-primary-container) 0%, transparent 45%),
+              radial-gradient(circle at 90% 90%, var(--mat-sys-tertiary-container) 0%, transparent 40%),
+              var(--mat-sys-surface-container-low);
+}
+.auth-hero h1 { font-size: 2.6rem; font-weight: 700; margin: 22px 0 14px; max-width: 580px; letter-spacing: -0.02em; }
+.auth-hero p { color: var(--mat-sys-on-surface-variant); font-size: 1.05rem; max-width: 540px; }
+.hero-points { list-style: none; padding: 0; margin: 22px 0 0; display: grid; gap: 12px; font-weight: 500; }
+.hero-points li { display: flex; align-items: center; gap: 12px; }
+.hero-points .mat-icon { color: var(--mat-sys-primary); background: var(--mat-sys-surface); border-radius: 10px; padding: 6px; width: 36px; height: 36px; box-sizing: border-box; font-size: 24px; }
+.auth-card.mat-mdc-card { max-width: 460px; width: 100%; justify-self: center; padding: 8px 24px 24px; position: relative; overflow: hidden; }
+.auth-progress { position: absolute; top: 0; left: 0; right: 0; }
+.tab-body { padding-top: 20px; }
+.auth-card .mat-mdc-tab-body-content { overflow: hidden; padding: 2px; }
+.demo-box { border-top: 1px dashed var(--mat-sys-outline-variant); margin-top: 20px; padding-top: 16px; font-size: 0.88rem; color: var(--mat-sys-on-surface-variant); }
+
+// ----- Telefon: bara de navigare de jos, banner offline, zone sigure -----
+// env(safe-area-inset-*) = spațiul ocupat de „notch” sau de bara de gesturi a telefonului.
+.offline-banner {
+  display: flex; align-items: center; gap: 8px; padding: 8px 16px; font-size: 0.85rem;
+  background: var(--mat-sys-tertiary-container); color: var(--mat-sys-on-tertiary-container);
+  .mat-icon { flex-shrink: 0; }
+}
+.bottom-nav {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+  display: grid; grid-template-columns: repeat(5, 1fr); align-items: center;
+  height: calc(64px + env(safe-area-inset-bottom)); padding: 0 4px env(safe-area-inset-bottom);
+  background: var(--mat-sys-surface-container); border-top: 1px solid var(--mat-sys-outline-variant);
+}
+.bottom-nav a {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  min-height: 56px; text-decoration: none; color: var(--mat-sys-on-surface-variant); font-size: 0.72rem; font-weight: 500;
+  -webkit-tap-highlight-color: transparent;
+  .mat-icon { width: 56px; height: 30px; line-height: 30px; text-align: center; border-radius: 16px; transition: background 0.15s; }
+}
+.bottom-nav a.active { color: var(--mat-sys-on-secondary-container); }
+.bottom-nav a.active .mat-icon { background: var(--mat-sys-secondary-container); }
+.bottom-add {
+  justify-self: center; width: 56px; height: 56px; border-radius: 18px; border: 0; cursor: pointer;
+  background: var(--mat-sys-primary); color: var(--mat-sys-on-primary);
+  box-shadow: 0 3px 8px rgb(0 0 0 / 0.22); display: grid; place-items: center; transform: translateY(-10px);
+  -webkit-tap-highlight-color: transparent;
+  .mat-icon { font-size: 30px; width: 30px; height: 30px; }
+}
+.filter-toggle { width: 100%; margin-bottom: 12px; }
+.tx-mobile-card.mat-mdc-card { padding: 4px 4px 8px; }
+.tx-mobile { list-style: none; margin: 0; padding: 0; }
+.tx-mobile li { display: flex; align-items: center; gap: 0; padding: 0; border-bottom: 1px solid var(--mat-sys-outline-variant); }
+.tx-mobile li:last-child { border-bottom: 0; }
+.tx-mobile li.empty { padding: 18px 12px; }
+.tx-tap {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 10px 6px 10px 10px; min-height: 60px;
+  background: none; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; border-radius: 12px;
+  -webkit-tap-highlight-color: transparent;
+}
+.tx-tap:active { background: var(--mat-sys-surface-container-high); }
+.content.with-bottom-nav { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+
+// ----- Responsive -----
+@media (max-width: 1100px) {
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid-2, .assistant-layout, .sim-layout { grid-template-columns: minmax(0, 1fr); } // minmax(0,…): coloana nu se lățește după conținut
+  .cat-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sim-results { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 899px) {
+  .topbar { padding: 0 8px; padding-top: env(safe-area-inset-top); height: auto; min-height: 56px; }
+  // Pe iOS, câmpurile cu text mai mic de 16px fac browserul să mărească pagina la atingere.
+  input, textarea, select, .mat-mdc-select { font-size: 16px !important; }
+  .snack-error, .mat-mdc-snack-bar-container { margin-bottom: calc(76px + env(safe-area-inset-bottom)) !important; }
+  .content { padding: 18px 14px 40px; }
+  .month-label { min-width: 120px; }
+  .mat-mdc-card.filters { grid-template-columns: 1fr 1fr; }
+  .budget-row { grid-template-columns: 1fr; gap: 8px; }
+  .auth-page { grid-template-columns: 1fr; padding: 24px; }
+  .kpis.three { grid-template-columns: 1fr; }
+}
+@media (max-width: 599px) {
+  .topbar { gap: 2px; }
+  .topbar .btn-text, .month-label .mat-icon { display: none; }
+  .topbar .add-btn { min-width: 0; padding: 0 12px; .mat-icon { margin: 0; } }
+  .month-label { min-width: 0; font-size: 0.9rem; }
+  .summary-line { gap: 4px 16px; font-size: 0.85rem; }
+  // Indicatorii: câte doi pe rând, mai compacți, ca să încapă pe ecran fără derulare lungă
+  .kpis { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .kpis .mat-mdc-card.kpi { padding: 12px 12px; }
+  .kpi-value { font-size: 1.25rem; }
+  .kpi-icon { width: 32px; height: 32px; border-radius: 10px; .mat-icon { font-size: 20px; width: 20px; height: 20px; } }
+  .kpi-label { font-size: 0.78rem; }
+  .kpi-delta { font-size: 0.72rem; }
+  .kpis.three { grid-template-columns: 1fr 1fr; }
+  // Asistent: întrebările-exemplu pe un singur rând, derulabil cu degetul
+  .suggestions { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; }
+  .suggestions .suggest { flex-shrink: 0; }
+  .content .mat-mdc-card.chat { height: calc(100dvh - 250px - env(safe-area-inset-bottom)); min-height: 420px; }
+  .bubble { max-width: 92%; }
+  // Pagina de autentificare: pe telefon formularul e mai important decât prezentarea
+  .auth-hero p, .hero-points { display: none; }
+  .auth-hero h1 { font-size: 1.7rem; margin: 14px 0 0; }
+  .auth-page { padding: 16px; gap: 16px; }
+  .mat-mdc-card.filters { grid-template-columns: 1fr; }
+  .row-2 { grid-template-columns: 1fr; }
+  .page-head h1 { font-size: 1.5rem; }
+}
+
+// ----- Tipărire (raport PDF) -----
+@media print {
+  .mat-sidenav, .topbar, .actions, .bottom-nav, .offline-banner { display: none !important; }
+  .layout { height: auto; }
+  .mat-sidenav-content { margin-left: 0 !important; overflow: visible !important; }
+  .content { padding: 0; }
+  .mat-mdc-card { break-inside: avoid; }
+  body { background: #fff; }
+}
+
+/* Butonul „Continuă cu Google” și linia „sau” de pe pagina de autentificare */
+.google-area { padding: 16px 16px 0; }
+.google-btn { height: 48px; gap: 10px; }
+.google-btn .google-logo { width: 20px; height: 20px; margin-right: 8px; vertical-align: middle; }
+.or-line { display: flex; align-items: center; gap: 12px; margin: 16px 0 4px; color: var(--mat-sys-on-surface-variant); font-size: 0.85rem; }
+.or-line::before, .or-line::after { content: ''; flex: 1; border-top: 1px solid var(--mat-sys-outline-variant); }
+.google-title { margin: 0 0 4px; font-size: 1.25rem; }
+
+/* Telefon: nimic nu are voie să fie mai lat decât ecranul (altfel pagina „fuge” la dreapta).
+   min-width: 0 lasă cardurile și grilele să se micșoreze; graficele se adaptează la lățime. */
+.content, .content > *, .mat-mdc-card, .chat, .chat-log, .insights-card { min-width: 0; }
+.chart-box canvas, canvas { max-width: 100%; }
+@media (max-width: 899px) {
+  html, body { overflow-x: hidden; }   /* plasă de siguranță pe iPhone */
+  .content { max-width: 100vw; }
+  .card-head { flex-wrap: wrap; gap: 8px; }
+  .card-head > a, .card-head > button { white-space: normal; }
+  .chat-empty { max-width: 100%; }
+  .bubble { overflow-wrap: anywhere; }
+}
+
+/* Setări pe telefon: categoriile pe o singură coloană, butoanele pe toată lățimea,
+   e-mailurile lungi tăiate cu „…”, codul de invitație mai mic. */
+.cat-list li > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 599px) {
+  .cat-columns { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .cat-list li { min-height: 48px; }
+  .card-head .actions { width: 100%; }
+  .card-head .actions > button { flex: 1 1 auto; }
+  .invite-code { font-size: 1.5rem; letter-spacing: 0.15em; }
+  .mat-mdc-list-item-line, .mat-mdc-list-item-title { overflow: hidden; text-overflow: ellipsis; }
+  .content .mat-mdc-card > button.mat-mdc-outlined-button { width: 100%; margin-top: 4px; }
+}
+
+/* ===== Mod întunecat (Dark Mode) ===== */
+html.dark {
+  color-scheme: dark;
+  @include mat.theme((
+    color: (
+      primary: brand.$primary-palette,
+      tertiary: brand.$tertiary-palette,
+      theme-type: dark,
+    ),
+    typography: (
+      plain-family: Roboto,
+      brand-family: Roboto,
+      bold-weight: 700,
+      medium-weight: 500,
+      regular-weight: 400,
+    ),
+    density: 0,
+  ));
+
+  .income, .kpi-delta.up, .down-good { color: #5ce077; }
+  .up-bad { color: #ff8a80; }
+  .chip.good { background: #14331b; color: #7ae58c; }
+  .kpi-icon[data-tone='income'] { background: #17304d; color: #8fc1ff; }
+  .kpi-icon[data-tone='expense'] { background: #472515; color: #ffab7d; }
+  .kpi-icon[data-tone='save'] { background: #103b31; color: #5ce4c2; }
+  .insight[data-level='critical'] { background: #3b1718; .insight-icon { color: #ff897d; } }
+  .insight[data-level='warning'] { background: #382a0e; .insight-icon { color: #ffd266; } }
+  .insight[data-level='tip'] { background: #152b42; .insight-icon { color: #8fc1ff; } }
+  .insight[data-level='good'] { background: #13331a; .insight-icon { color: #7ae58c; } }
+  .rule-bar .target { background: #ffffff; opacity: 0.7; }
+  .import-result { background: #13331a; }
+  .csv-preview-row.fallback { background: #382a0e; }
+}
+
+/* ===== Funcționalități noi: recurente, previzualizare CSV, istoric contribuții, profil ===== */
+.theme-row { display: flex; align-items: center; justify-content: space-between; padding: 6px 2px; }
+.recurring-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 10px 16px; margin-bottom: 14px; border-radius: 14px;
+  background: var(--mat-sys-primary-container); color: var(--mat-sys-on-primary-container);
+  span { display: inline-flex; align-items: center; gap: 8px; }
+}
+.recurring-pending-list, .csv-preview-list { max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.recurring-pending-row {
+  display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 10px;
+  border: 1px solid var(--mat-sys-outline-variant);
+}
+.recurring-amt-field { width: 120px; flex-shrink: 0; }
+.recurring-list, .contrib-list { list-style: none; margin: 0 0 12px; padding: 0; }
+.recurring-list li, .contrib-list li {
+  display: flex; align-items: center; gap: 10px; padding: 8px 4px;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+.recurring-list li.paused { opacity: 0.55; }
+.contrib-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.csv-preview-row {
+  display: grid; grid-template-columns: auto 1fr 190px 150px; gap: 10px; align-items: center;
+  padding: 8px 10px; border-radius: 12px; border: 1px solid var(--mat-sys-outline-variant);
+}
+.csv-preview-row.fallback { background: #fff8e8; }
+.csv-row-info { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.csv-row-info strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.csv-rule-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+.csv-keyword-input {
+  border: 1px solid var(--mat-sys-outline-variant); border-radius: 6px; padding: 3px 8px;
+  font: inherit; font-size: 0.82rem; background: var(--mat-sys-surface); color: var(--mat-sys-on-surface); width: 150px;
+}
+@media (max-width: 720px) {
+  .csv-preview-row { grid-template-columns: auto 1fr; }
+  .csv-cat-field, .csv-mem-field { grid-column: 2; }
+}
+
+/* Raportul lunar pe telefon: ascundem coloanele secundare (grup, media pe 3 luni, pondere)
+   și lăsăm tabelul să se deruleze lateral doar în interiorul cardului, dacă tot nu încape. */
+.table-card { overflow-x: auto; }
+@media (max-width: 599px) {
+  .report-table .mat-column-grp, .report-table .mat-column-average3, .report-table .mat-column-share { display: none; }
+  .report-table .mat-mdc-cell, .report-table .mat-mdc-header-cell, .report-table .mat-mdc-footer-cell { padding: 0 6px; }
+}
+
+/* Iconițele categoriilor și obiectivelor (Angular Material) */
+.cat-icon.mat-icon { font-size: 20px; width: 20px; height: 20px; vertical-align: middle; margin-right: 8px; color: var(--mat-sys-primary); }
+.tx-icon .mat-icon { font-size: 22px; width: 22px; height: 22px; color: var(--mat-sys-primary); }
+.goal-icon .mat-icon { font-size: 26px; width: 26px; height: 26px; color: var(--mat-sys-primary); }
+.mat-mdc-option .cat-icon.mat-icon { margin-right: 10px; }

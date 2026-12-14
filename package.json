@@ -1,0 +1,20 @@
+{
+  "name": "pusculita",
+  "version": "1.0.0",
+  "description": "Pușculița - aplicație web (Angular + Firebase) pentru bugetul familiei, cu asistent financiar AI (Gemini)",
+  "private": true,
+  "scripts": {
+    "setup": "npm install && npm install --prefix client",
+    "dev": "npm start --prefix client",
+    "emulators": "firebase emulators:start --project demo-pusculita",
+    "dev:local": "concurrently -n firebase,web -c yellow,cyan \"npm run emulators\" \"npm start --prefix client\"",
+    "build": "npm run build --prefix client",
+    "test": "npm test --prefix client",
+    "test:rules": "firebase emulators:exec --project demo-pusculita --only firestore \"npm run test:rules --prefix client\"",
+    "deploy": "npm run build && firebase deploy"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0",
+    "firebase-tools": "^15.39.0"
+  }
+}

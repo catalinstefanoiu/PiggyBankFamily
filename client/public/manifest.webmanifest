@@ -1,0 +1,22 @@
+{
+  "name": "Pușculița — bugetul familiei",
+  "short_name": "Pușculița",
+  "description": "Veniturile, cheltuielile, bugetele și economiile familiei, cu un asistent financiar AI.",
+  "lang": "ro",
+  "start_url": "/tablou",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4fbf9",
+  "theme_color": "#006a63",
+  "categories": ["finance", "productivity"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Tranzacție nouă", "url": "/tranzactii?nou=1", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "Asistent AI", "url": "/asistent", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
+  ]
+}

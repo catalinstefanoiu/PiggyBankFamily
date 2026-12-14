@@ -1,0 +1,237 @@
+rules_version = '2';
+
+// =====================================================================================
+// firestore.rules — regulile de securitate ale bazei de date (rulează pe serverele Google).
+//
+// Aplicația scrie direct în Firestore din browser, deci AICI se hotărăște cine ce are voie:
+//  - fiecare utilizator vede și modifică DOAR datele familiei lui;
+//  - familia unui utilizator se ia din documentul lui `users/{uid}`, pe care nu și-l poate schimba;
+//  - intrarea într-o familie se face doar cu un cod de invitație valid;
+//  - datele sunt verificate (tipuri, sume pozitive, lungimi), ca nimeni să nu poată salva „gunoi”.
+//
+// get()      = citește un document ÎNAINTE de scrierea curentă;
+// getAfter() = citește un document așa cum va fi DUPĂ scriere (util în scrieri grupate / batch).
+// =====================================================================================
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Funcții ajutătoare ----------
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function userPath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
+    // Utilizatorul face parte din familia `hid`? (pentru citiri)
+    function isMember(hid) {
+      return signedIn() && exists(userPath()) && get(userPath()).data.householdId == hid;
+    }
+
+    // La fel, dar după scriere: merge și când profilul se creează în același batch (la înregistrare).
+    function isMemberAfter(hid) {
+      return signedIn() && existsAfter(userPath()) && getAfter(userPath()).data.householdId == hid;
+    }
+
+    function isAdmin(hid) {
+      return isMember(hid) && get(userPath()).data.role == 'admin';
+    }
+
+    function isAdminAfter(hid) {
+      return isMemberAfter(hid) && getAfter(userPath()).data.role == 'admin';
+    }
+
+    // Text cu lungime între min și max.
+    function textBetween(v, min, max) {
+      return v is string && v.size() >= min && v.size() <= max;
+    }
+
+    // Sumă de bani: număr pozitiv, maximum 10 milioane.
+    function money(v) {
+      return (v is int || v is float) && v > 0 && v <= 10000000;
+    }
+
+    // Dată în formatul AAAA-LL-ZZ.
+    function isoDate(v) {
+      return v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    // Câmp opțional: lipsește, e null sau e text.
+    function optionalId(v) {
+      return v == null || v is string;
+    }
+
+    // ---------- Profilurile utilizatorilor: users/{uid} ----------
+    match /users/{uid} {
+      // Îți vezi profilul tău și pe cele ale membrilor din familia ta.
+      allow read: if signedIn() && (request.auth.uid == uid || isMember(resource.data.householdId));
+
+      // Creare (doar o dată, la înregistrare), în două variante:
+      //  - administrator: familia e creată în ACELAȘI batch, cu ownerUid = tu;
+      //  - membru: codul de invitație (joinCode) trebuie să ducă exact la familia aleasă.
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'email', 'householdId', 'role', 'joinCode', 'createdAt'])
+        && textBetween(request.resource.data.name, 2, 60)
+        && request.resource.data.email == request.auth.token.email
+        && (
+          (request.resource.data.role == 'admin'
+            && getAfter(/databases/$(database)/documents/households/$(request.resource.data.householdId)).data.ownerUid == request.auth.uid)
+          ||
+          (request.resource.data.role == 'membru'
+            && request.resource.data.joinCode is string
+            && get(/databases/$(database)/documents/invites/$(request.resource.data.joinCode)).data.householdId == request.resource.data.householdId)
+        );
+
+      // Îți poți schimba doar numele; familia și rolul rămân fixe.
+      allow update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+        && textBetween(request.resource.data.name, 2, 60);
+      allow delete: if false;
+
+      // Istoricul conversației cu asistentul: strict personal.
+      match /chat/{msgId} {
+        allow read, delete: if signedIn() && request.auth.uid == uid;
+        allow create: if signedIn() && request.auth.uid == uid
+          && request.resource.data.role in ['user', 'assistant']
+          && textBetween(request.resource.data.content, 1, 20000);
+        allow update: if false;
+      }
+    }
+
+    // ---------- Codurile de invitație: invites/{cod} ----------
+    match /invites/{code} {
+      // Oricine autentificat poate verifica un cod anume, dar nu poate lista toate codurile.
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if isAdminAfter(request.resource.data.householdId)
+        && request.resource.data.keys().hasOnly(['householdId']);
+      allow delete: if isAdmin(resource.data.householdId);
+      allow update: if false; // un cod existent nu poate fi „furat” de altă familie
+    }
+
+    // ---------- Familia: households/{hid} ----------
+    match /households/{hid} {
+      allow read: if isMember(hid);
+
+      // O familie nouă o poate crea doar cineva care nu are deja profil (adică la înregistrare).
+      allow create: if signedIn()
+        && !exists(userPath())
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['name', 'currency', 'inviteCode', 'ownerUid', 'createdAt'])
+        && textBetween(request.resource.data.name, 2, 60);
+
+      // Doar administratorul redenumește familia sau schimbă codul de invitație.
+      allow update: if isAdmin(hid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'inviteCode'])
+        && textBetween(request.resource.data.name, 2, 60);
+      allow delete: if false;
+
+      // ----- Categorii -----
+      match /categories/{id} {
+        allow read: if isMember(hid);
+        allow create, update: if isMemberAfter(hid)
+          && textBetween(request.resource.data.name, 2, 40)
+          && request.resource.data.type in ['venit', 'cheltuiala']
+          && (request.resource.data.grp == null || request.resource.data.grp in ['nevoi', 'dorinte', 'economii'])
+          && textBetween(request.resource.data.icon, 1, 16)
+          // tipul și codul unei categorii existente nu se schimbă
+          && (resource == null || (request.resource.data.type == resource.data.type && request.resource.data.code == resource.data.code));
+        allow delete: if isMember(hid);
+      }
+
+      // ----- Membri -----
+      match /members/{id} {
+        allow read: if isMember(hid);
+        allow create: if isMemberAfter(hid)
+          && textBetween(request.resource.data.name, 1, 40)
+          && request.resource.data.kind in ['adult', 'copil']
+          // un membru poate fi legat doar de propriul cont (sau de niciunul)
+          && (request.resource.data.user_id == null || request.resource.data.user_id == request.auth.uid);
+        allow update: if isMember(hid)
+          && textBetween(request.resource.data.name, 1, 40)
+          && request.resource.data.kind in ['adult', 'copil']
+          && request.resource.data.user_id == resource.data.user_id;
+        // membrii care au cont nu se pot șterge
+        allow delete: if isMember(hid) && resource.data.user_id == null;
+      }
+
+      // ----- Tranzacții -----
+      match /transactions/{id} {
+        allow read: if isMember(hid);
+        allow create: if isMember(hid) && validTransaction() && request.resource.data.created_by == request.auth.uid;
+        allow update: if isMember(hid) && validTransaction() && request.resource.data.created_by == resource.data.created_by;
+        allow delete: if isMember(hid);
+
+        function validTransaction() {
+          let t = request.resource.data;
+          return t.type in ['venit', 'cheltuiala']
+            && money(t.amount)
+            && isoDate(t.date)
+            && t.category_id is string
+            && optionalId(t.member_id)
+            && t.description is string && t.description.size() <= 200;
+        }
+      }
+
+      // ----- Bugete (id-ul documentului = id-ul categoriei) -----
+      match /budgets/{categoryId} {
+        allow read: if isMember(hid);
+        allow create, update: if isMember(hid) && money(request.resource.data.amount)
+          && request.resource.data.keys().hasOnly(['amount']);
+        allow delete: if isMember(hid);
+      }
+
+      // ----- Obiective de economisire -----
+      match /goals/{id} {
+        allow read: if isMember(hid);
+        allow create, update: if isMember(hid)
+          && textBetween(request.resource.data.name, 2, 60)
+          && request.resource.data.kind in ['urgenta', 'vacanta', 'locuinta', 'educatie', 'investitii', 'altul']
+          && money(request.resource.data.target_amount)
+          && request.resource.data.saved_amount is number && request.resource.data.saved_amount >= 0
+          && (request.resource.data.deadline == null || isoDate(request.resource.data.deadline));
+        allow delete: if isMember(hid);
+      }
+
+      // ----- Contribuțiile la obiective -----
+      match /contributions/{id} {
+        allow read: if isMember(hid);
+        allow create: if isMember(hid)
+          && request.resource.data.goal_id is string
+          && money(request.resource.data.amount)
+          && isoDate(request.resource.data.date);
+        allow update: if false;
+        allow delete: if isMember(hid);
+      }
+
+      // ----- Tranzacții recurente lunare -----
+      match /recurring/{id} {
+        allow read: if isMember(hid);
+        allow create, update: if isMember(hid)
+          && request.resource.data.type in ['venit', 'cheltuiala']
+          && money(request.resource.data.amount)
+          && request.resource.data.day is int && request.resource.data.day >= 1 && request.resource.data.day <= 31
+          && request.resource.data.category_id is string
+          && optionalId(request.resource.data.member_id)
+          && request.resource.data.description is string && request.resource.data.description.size() <= 200
+          && request.resource.data.active is bool
+          && (request.resource.data.last_generated_month == null
+            || (request.resource.data.last_generated_month is string
+              && request.resource.data.last_generated_month.matches('^[0-9]{4}-[0-9]{2}$')));
+        allow delete: if isMember(hid);
+      }
+
+      // ----- Reguli personalizate pentru import CSV -----
+      match /rules/{id} {
+        allow read: if isMember(hid);
+        allow create, update: if isMember(hid)
+          && textBetween(request.resource.data.keyword, 2, 60)
+          && request.resource.data.type in ['venit', 'cheltuiala']
+          && request.resource.data.category_id is string;
+        allow delete: if isMember(hid);
+      }
+    }
+  }
+}
