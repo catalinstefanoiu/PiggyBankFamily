@@ -5,6 +5,8 @@
 > the app does, how it is built, where everything lives, the rules the code must follow and
 > the traps that already cost time. Keep it up to date when you change something important
 > (see “Keeping this file current” at the end).
+>
+> **Next:** planned features, priorities and technical sketches are in **[ROADMAP.md](ROADMAP.md)**. Read it before starting new work.
 
 ---
 
@@ -66,6 +68,7 @@ The “backend” is Firebase: Authentication checks passwords, Firestore stores
 ```
 pusculita/
 ├── AGENTS.md                ← this file
+├── ROADMAP.md               ← planned features (read after this file)
 ├── README.md                ← user-facing readme (Romanian)
 ├── package.json             ← root scripts (setup, dev:local, test, test:rules, deploy)
 ├── firebase.json            ← hosting, rules, emulator ports
@@ -79,7 +82,7 @@ pusculita/
     ├── ngsw-config.json     ← service worker caching
     ├── public/              ← icons, manifest.webmanifest
     ├── tests/
-    │   ├── logic.test.ts    ← pure logic tests (19)
+    │   ├── logic.test.ts    ← pure logic tests (25)
     │   └── rules.test.ts    ← Firestore rules tests (11), need the emulator
     └── src/
         ├── index.html, main.ts
@@ -115,9 +118,10 @@ pusculita/
 |---|---|
 | `finance.ts` | Month bounds, monthly totals (needs / wants / savings), 6-month trend, **3-complete-month window averages**, 50/30/20 rule, budget status + end-of-month projection, budget suggestions, member stats, goals plan, recurring helpers, subscriptions detection, automatic **insights**, overview, monthly report. |
 | `advisor.ts` | Local assistant engine: intent detection by regex on text without diacritics (11 financial intents), answers built from real numbers; `SYSTEM_PROMPT` for Gemini; `buildContext`, `snapshotForLLM` (aggregates only). |
-| `app-guide.ts` | **“How do I…/Where is…”** help for the assistant: 16 topics with exact paths to buttons; `appHelp(message)` (returns `null` for money questions); `APP_GUIDE_FOR_LLM` appended to the Gemini prompt. |
+| `app-guide.ts` | **“How do I…/Where is…”** help for the assistant: 18 topics with exact paths to buttons; `appHelp(message)` (returns `null` for money questions); `APP_GUIDE_FOR_LLM` appended to the Gemini prompt. |
 | `csv.ts` | Bank-statement CSV parser (`,` or `;`, Romanian amounts `1.234,56`, dates `05.12.2026`/`2026-12-05`), category guessing by merchant keywords, merchant rules, duplicate detection, `planImport`, `exportCsv`. |
-| `defaults.ts` | The **24 default categories** (code, name, type, group, Material icon), `categoryIcon()` (converts old emoji icons to Material names), `ICON_CHOICES`, `PROTECTED_CODES`, member colors, goal kinds, `newInviteCode()` (6 chars, no 0/O/1/I). |
+| `defaults.ts` | The **25 default categories** (incl. income `bonuri_masa` = meal vouchers, spendable only on food) (code, name, type, group, Material icon), `categoryIcon()` (converts old emoji icons to Material names), `ICON_CHOICES`, `PROTECTED_CODES`, member colors, goal kinds, `newInviteCode()` (6 chars, no 0/O/1/I). |
+| `onboarding.ts` | **Quick start** estimate: `estimatePlan(input)` turns adults/children, net incomes and a few big expenses into a full monthly plan. User numbers are kept exactly; missing categories are estimated (needs scale with household size via the OECD scale, wants get what is left after needs and 20% savings, between 10% and 30% of income; estimates shrink if they don't fit; savings ≤ 20%; meal vouchers are income and the estimated food budget never drops below them). `voucherCover` shows how much of food the vouchers pay. `planTotals`, `recurringDateThisMonth`. |
 | `demo.ts` | Demo family generator (3 extra members, 7 months of transactions, budgets, goals, recurring templates). |
 
 ### `pages/` (routes, all lazy-loaded; Romanian paths)
@@ -125,14 +129,14 @@ pusculita/
 | Route | File | What the user does there |
 |---|---|---|
 | `/login` | `login.page.ts` | “Continuă cu Google” (main), or e-mail/password tabs “Autentificare” / “Cont nou”. First Google visit → step “Familie nouă” or “Am cod de invitație”. Forgot password. |
-| `/tablou` | `dashboard.page.ts` | 4 KPIs (income, consumption expenses, saved, savings rate) vs last month, insights, 50/30/20 bar, 6-month and category charts, budget progress, latest transactions, “Încarcă date demo” when empty. |
-| `/tranzactii` | `transactions.page.ts` | Table (desktop) / list (phone) with filters, search, sort, paging; summary split **consumption vs savings**; add/edit/delete; **Recurente** dialog (templates + “generate this month” with checkboxes); **Importă extras CSV** with **preview** step (fix category/member per row, save merchant rules); **Exportă CSV**. |
+| `/tablou` | `dashboard.page.ts` | “Hai să pornim în 2 minute” card while the family is empty, 4 KPIs (income, consumption expenses, saved, savings rate) vs last month, insights, 50/30/20 bar, 6-month and category charts, budget progress, latest transactions, “Încarcă date demo” when empty. |
+| `/tranzactii` | `transactions.page.ts` | Table (desktop) / list (phone) with filters, search, sort, paging; summary split **consumption vs savings**; add/edit/delete; **Recurente** dialog (templates + “generate this month” with checkboxes); **Importă extras CSV** with **preview** step (fix category/member per row, save merchant rules); **Exportă CSV**. `?importa=1` opens the CSV import directly, `?nou=1` the new-transaction form. |
 | `/bugete` | `budgets.page.ts` | Limit per category, states OK / Aproape (≥85%) / Depășit (>100%) with icon + text, projection; **Propune bugete** (3-month average, rounded to 50 lei). |
 | `/familie` | `family.page.ts` | Member cards (adults/children, birth year, color) with their income/expenses; shared expenses; add/edit/delete (members with an account can’t be deleted). |
 | `/obiective` | `goals.page.ts` | Savings goals (kind icon, progress, deadline, monthly amount needed), **Adaugă bani**, **Istoric contribuții** with atomic **cancel** (decrements goal + deletes linked savings transaction); compound-interest simulator with inflation. |
 | `/asistent` | `assistant.page.ts` | Chat, suggested questions, chip showing the engine (“Gemini (gemini-4-hydrogen)” or “Motor local de analiză”), “Conversație nouă”, side panel with automatic analysis. |
 | `/rapoarte` | `reports.page.ts` | Month report vs previous month and 3-month average per category; print/PDF (hides chrome). On phone secondary columns are hidden. |
-| `/setari` | `settings.page.ts` | Profile (display name) and theme; family name (admin); **invite code** + “Copiază codul” + regenerate (admin); accounts list; categories (new/edit/delete with **Material icon picker**, restore defaults); merchant rules; **backup JSON** export/restore; demo data; **Șterge toate datele**; **Ajutor și pornire de la zero**: start guided tour, **Restart total** (admin, must type `RESTART`). |
+| `/setari` | `settings.page.ts` | Profile (display name) and theme; family name (admin); **invite code** + “Copiază codul” + regenerate (admin); accounts list; categories (new/edit/delete with **Material icon picker**, restore defaults); merchant rules; **backup JSON** export/restore; demo data; **Șterge toate datele**; **Ajutor și pornire de la zero**: start guided tour, **Pornire rapidă (buget estimat)**, **Restart total** (admin, must type `RESTART`). |
 
 ### `layout/` and `shared/`
 
@@ -140,6 +144,7 @@ pusculita/
 |---|---|
 | `layout/shell.component.ts` | Sidenav (desktop fixed, phone drawer < 900 px), top bar (month picker, “+ Tranzacție”, theme toggle, account menu with Setări / **Tur ghidat** / install / logout), **bottom nav on phone** (Acasă, Tranzacții, **+**, Bugete, Asistent), offline banner. Elements carry `data-tour="…"` attributes for the tour. Starts the tour once per user. |
 | `shared/tour.component.ts` | **Guided tour**: `TourService` (`start`, `startOnce(uid)`, `forget`) + overlay with spotlight, card and arrow; 9 steps; picks the first *visible* target (desktop vs phone); keyboard ←/→/Esc. |
+| `shared/onboarding.component.ts` | **“Hai să pornim în 2 minute”** quick-start dialog: `OnboardingService` (`start`, `offerAfterTour`, `isEmpty`) + 5-step wizard (choice: few numbers / CSV import / later → family → incomes → big expenses → editable preview with “estimat” vs “de la dvs.” tags and totals). Saves through `DataService.applyOnboarding`: **budgets** for every expense, **recurring templates** for fixed user-given amounts (salaries, allowances, rent, phone, subscriptions), creates any default category the family is missing (e.g. `bonuri_masa` for older families), optionally this month’s transactions for those fixed amounts and a “Fond de urgență” goal (3 × basic needs). Estimates are **never saved as transactions**. Opens automatically when the tour closes and the family has no data. |
 | `shared/transaction-form.component.ts` | Add/edit transaction dialog. |
 | `shared/modal.component.ts` | `app-modal` (generic dialog) and `app-confirm` (confirmation). |
 | `shared/chart.component.ts` | Chart.js wrapper + chart builders. |
@@ -228,6 +233,7 @@ where it is, and a test in `logic.test.ts`.
 - Monthly report with print-to-PDF.
 - AI assistant (Gemini + local fallback) that also explains how to use the app.
 - Guided tour (auto once per user, restart from account menu or Settings).
+- Quick start: a few numbers → estimated monthly budgets + recurring templates, previewed and editable before saving; offered after the tour for empty families.
 - Settings: profile name, dark mode, categories with Material icon picker, rules, backup JSON export/restore,
   demo data, clear data, **Restart total** (also clears the assistant conversation and shows the tour again).
 - PWA: installable, offline (service worker + Firestore cache), offline banner, safe-area insets.
@@ -243,7 +249,7 @@ Requirements: **Node 24**, **Java 21** (for emulators; Temurin JRE installed at
 ```bash
 npm run setup          # install root + client deps
 npm run dev:local      # emulators + Angular dev server (http://localhost:4200)
-npm test               # 19 logic tests (no emulator needed)
+npm test               # 25 logic tests (no emulator needed)
 npm run test:rules     # 11 security-rules tests (starts a Firestore emulator itself)
 npm run build          # production build → client/dist/client/browser
 npm run deploy         # build + firebase deploy (hosting, rules, indexes)

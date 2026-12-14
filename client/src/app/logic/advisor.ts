@@ -19,6 +19,7 @@ import {
   lei,
   memberStats,
   monthLabel,
+  monthsText,
   monthTotals,
   pct,
   rule503020,
@@ -300,7 +301,7 @@ export function localAnswer(ctx: AdvisorContext, message: string): string {
       ];
       if (ef) {
         const months = f.needs > 0 ? ef.saved_amount / f.needs : 0;
-        parts.push(`Aveți strânși **${lei(ef.saved_amount)}**, adică **${months.toFixed(1)} luni** acoperite.`);
+        parts.push(`Aveți strânși **${lei(ef.saved_amount)}**, adică **${monthsText(months)}** acoperite.`);
         if (ef.saved_amount < min) {
           const perMonth = (min - ef.saved_amount) / 12;
           parts.push(`Ca să ajungeți la 3 luni într-un an, puneți deoparte **${lei(perMonth)} pe lună**.`);

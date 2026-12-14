@@ -66,6 +66,16 @@ const moneyTooltip = {
   },
 };
 
+/**
+ * Când toate valorile sunt 0 (familie nouă, fără date), Chart.js alege axa 0–1 și ar scrie
+ * „0 lei, 0 lei, 1 lei...”. În acest caz cerem o axă 0–1.000 lei, cu valori rotunde.
+ */
+function emptyMax(values: number[]): number | undefined {
+  return values.some((v) => v > 0) ? undefined : 1000;
+}
+// Pe axa verticală, cel mult 6 valori (0, 200, 400... în loc de 11 rânduri înghesuite).
+const yMoneyTicks = { ...moneyTicks, maxTicksLimit: 6 };
+
 /** Bare verticale grupate, ex. venituri vs. cheltuieli pe ultimele luni. */
 export function groupedBars(labels: string[], series: { label: string; data: number[]; color: string }[]): ChartConfiguration {
   return {
@@ -90,7 +100,7 @@ export function groupedBars(labels: string[], series: { label: string; data: num
       plugins: { legend: { position: 'top', align: 'end' }, tooltip: moneyTooltip as never },
       scales: {
         x: { grid: { display: false }, border: { color: '#c2c2c2' } },
-        y: { beginAtZero: true, ticks: moneyTicks, border: { display: false } },
+        y: { beginAtZero: true, suggestedMax: emptyMax(series.flatMap((s) => s.data)), ticks: yMoneyTicks, border: { display: false } },
       },
     },
   };
@@ -110,7 +120,7 @@ export function horizontalBars(labels: string[], data: number[], colors: string 
       maintainAspectRatio: false,
       plugins: { legend: { display: false }, tooltip: moneyTooltip as never },
       scales: {
-        x: { beginAtZero: true, ticks: { ...moneyTicks, maxTicksLimit: 5 }, border: { display: false } },
+        x: { beginAtZero: true, suggestedMax: emptyMax(data), ticks: { ...moneyTicks, maxTicksLimit: 5 }, border: { display: false } },
         y: { grid: { display: false }, border: { color: '#c2c2c2' } },
       },
     },
@@ -142,7 +152,7 @@ export function lines(labels: string[], series: { label: string; data: number[];
       plugins: { legend: { position: 'top', align: 'end' }, tooltip: moneyTooltip as never },
       scales: {
         x: { grid: { display: false }, border: { color: '#c2c2c2' }, ticks: { maxTicksLimit: 12 } },
-        y: { beginAtZero: true, ticks: moneyTicks, border: { display: false } },
+        y: { beginAtZero: true, suggestedMax: emptyMax(series.flatMap((s) => s.data)), ticks: yMoneyTicks, border: { display: false } },
       },
     },
   };

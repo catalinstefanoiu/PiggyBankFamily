@@ -12,6 +12,8 @@ export const DEFAULT_CATEGORIES: Omit<Category, 'id'>[] = [
   { code: 'bonus', name: 'Bonusuri și prime', type: 'venit', grp: null, icon: 'celebration' },
   { code: 'freelance', name: 'Activități independente', type: 'venit', grp: null, icon: 'laptop_mac' },
   { code: 'alocatii', name: 'Alocații copii', type: 'venit', grp: null, icon: 'child_care' },
+  // Bonurile (tichetele) de masă primite de la angajator: un venit care se poate cheltui doar pe alimente.
+  { code: 'bonuri_masa', name: 'Bonuri de masă', type: 'venit', grp: null, icon: 'lunch_dining' },
   { code: 'alte_venituri', name: 'Alte venituri', type: 'venit', grp: null, icon: 'add_card' },
 
   { code: 'locuinta', name: 'Locuință (chirie/rată)', type: 'cheltuiala', grp: 'nevoi', icon: 'home' },
@@ -60,7 +62,7 @@ export const ICON_CHOICES = [
   'label', 'home', 'lightbulb', 'shopping_cart', 'directions_car', 'local_gas_station', 'directions_bus', 'medication', 'school',
   'shield', 'smartphone', 'restaurant', 'local_cafe', 'shopping_bag', 'checkroom', 'movie', 'subscriptions', 'flight', 'redeem',
   'sports_soccer', 'fitness_center', 'spa', 'pets', 'child_care', 'toys', 'build', 'receipt_long', 'credit_card',
-  'account_balance', 'savings', 'work', 'celebration', 'laptop_mac', 'add_card', 'payments', 'inventory_2',
+  'account_balance', 'savings', 'lunch_dining', 'work', 'celebration', 'laptop_mac', 'add_card', 'payments', 'inventory_2',
 ];
 
 /** Categorii pe care aplicația le folosește intern, deci nu pot fi șterse. */

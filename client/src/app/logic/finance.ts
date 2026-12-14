@@ -102,6 +102,9 @@ const nf = new Intl.NumberFormat('ro-RO', { maximumFractionDigits: 0 });
 export const lei = (n: number): string => `${nf.format(Math.round(n))} lei`;
 /** Formatează un procent: 0.234 → „23%”. */
 export const pct = (x: number): string => `${Math.round(x * 100)}%`;
+const nf1 = new Intl.NumberFormat('ro-RO', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+/** Număr de luni cu o zecimală, în stil românesc: 2.45 → „2,5 luni”, 1 → „1,0 lună”. */
+export const monthsText = (n: number): string => `${nf1.format(n)} ${nf1.format(n) === '1,0' ? 'lună' : 'luni'}`;
 /** Rotunjește la 2 zecimale (bani). */
 export const round2 = (n: number): number => Math.round(n * 100) / 100;
 
@@ -620,14 +623,14 @@ export function computeInsights(data: FinData, month: string, now = new Date()):
         out.push({
           id: 'ef-low',
           level: 'tip',
-          title: `Fondul de urgență acoperă ${monthsCovered.toFixed(1)} luni`,
+          title: `Fondul de urgență acoperă ${monthsText(monthsCovered)}`,
           text: `Aveți ${lei(ef.saved_amount)}; pentru 3 luni de cheltuieli esențiale vă trebuie ${lei(needsMonthly * 3)}. Completați-l înainte de investiții cu risc.`,
         });
       } else {
         out.push({
           id: 'ef-ok',
           level: 'good',
-          title: `Fond de urgență solid: ${monthsCovered.toFixed(1)} luni acoperite`,
+          title: `Fond de urgență solid: ${monthsText(monthsCovered)} acoperite`,
           text: 'Aveți o plasă de siguranță. Economiile în plus pot merge spre obiective pe termen lung și investiții diversificate.',
         });
       }

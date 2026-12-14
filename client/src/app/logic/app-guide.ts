@@ -20,6 +20,14 @@ const TOPICS: GuideTopic[] = [
     answer: 'Tranzacțiile recurente (salariu, chirie, abonamente) sunt în pagina **Tranzacții** → butonul **Recurente**. Acolo adăugați un **Șablon nou** (ziua din lună, suma, categoria). La începutul fiecărei luni, același buton vă arată ce e de generat și le adăugați pe toate cu un clic.',
   },
   {
+    match: /pornire rapida|incep|de la inceput|estim|nu stiu (ce|cat)|configur|primii pasi|sila|prea mult de (scris|completat)/,
+    answer: 'Cu **Pornire rapidă** nu trebuie să treceți toate cheltuielile: dați veniturile și câteva cheltuieli mari, iar aplicația estimează restul și propune bugetele lunare, pe care le verificați înainte de salvare. O găsiți în **Tablou de bord** → **Începe acum** (cât timp nu aveți date) sau oricând în **Setări** → **Pornire rapidă (buget estimat)**.',
+  },
+  {
+    match: /bonur|tichet|card de masa|edenred|pluxee/,
+    answer: 'Bonurile de masă au categoria de venit **Bonuri de masă**. Cel mai simplu le treceți o dată, ca tranzacție recurentă: **Tranzacții** → **Recurente** → **Șablon nou** (tip venit, categoria Bonuri de masă). La **Pornire rapidă** au un câmp separat, iar bugetul de alimente estimat nu scade sub valoarea lor, pentru că se pot folosi doar pe mâncare. Cumpărăturile plătite cu cardul de masă le treceți ca cheltuieli la **Alimente**.',
+  },
+  {
     match: /import|extras|csv|banca|fisier/,
     answer: 'Extrasul de cont se importă din **Tranzacții** → **Importă extras CSV**. Alegeți fișierul exportat din aplicația băncii (sau lipiți conținutul), apoi verificați în previzualizare categoria fiecărui rând înainte de salvare. Duplicatele sunt sărite automat. Regulile „comerciant → categorie” se văd în **Setări** → **Reguli automate import CSV**.',
   },

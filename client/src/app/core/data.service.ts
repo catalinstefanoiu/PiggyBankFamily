@@ -30,7 +30,8 @@ import {
 import { norm, planImport } from '../logic/csv';
 import { DEFAULT_CATEGORIES, PROTECTED_CODES, newInviteCode, categoryIcon } from '../logic/defaults';
 import { DEMO_EXTRA_MEMBERS, generateDemo } from '../logic/demo';
-import { joinRecurring, joinTransactions, round2, todayIso, type FinData } from '../logic/finance';
+import { currentMonth, joinRecurring, joinTransactions, round2, todayIso, type FinData } from '../logic/finance';
+import { recurringDateThisMonth, type PlanRow } from '../logic/onboarding';
 import { AuthService } from './auth.service';
 import { AppError } from './errors';
 import { db } from './firebase';
@@ -420,6 +421,68 @@ export class DataService {
   async applyBudgets(suggestions: BudgetSuggestion[]): Promise<number> {
     await this.commitInChunks(suggestions, (batch, s) => batch.set(doc(this.col('budgets'), s.category_id), { amount: s.suggested }));
     return suggestions.length;
+  }
+
+  // ===================== Pornire rapidă =====================
+
+  /**
+   * Salvează bugetul de pornire (logic/onboarding.ts), totul într-un singur lot:
+   *  - un buget lunar pentru fiecare cheltuială (în afară de economii);
+   *  - un șablon recurent pentru fiecare sumă fixă dată de utilizator (salariu, chirie, abonamente);
+   *  - opțional, tranzacțiile acestor sume fixe în luna curentă (sunt reale, le-a scris utilizatorul);
+   *  - opțional, obiectivul „Fond de urgență” = 3 luni de nevoi de bază.
+   */
+  async applyOnboarding(rows: PlanRow[], opts: { addThisMonth: boolean; emergencyGoal: boolean }): Promise<{ budgets: number; recurring: number }> {
+    const uid = this.auth.user()!.id;
+    const me = this.members().find((m) => m.user_id === uid)?.id ?? null;
+    const byCode = new Map(this.categories().filter((c) => c.code).map((c) => [c.code!, { id: c.id }]));
+    const month = currentMonth();
+    type Op = (batch: WriteBatch) => void;
+    const ops: Op[] = [];
+    // Familiile create înainte de o categorie implicită nouă (ex. „Bonuri de masă”) o primesc acum.
+    for (const code of new Set(rows.map((r) => r.code))) {
+      const def = DEFAULT_CATEGORIES.find((c) => c.code === code);
+      if (byCode.has(code) || !def) continue;
+      const ref = doc(this.col('categories'));
+      byCode.set(code, { id: ref.id });
+      ops.push((b) => b.set(ref, def));
+    }
+    let budgets = 0;
+    let recurring = 0;
+    // Bugetul unei categorii poate veni din mai multe rânduri (ex. două salarii) → le adunăm.
+    const budgetSum = new Map<string, number>();
+    for (const r of rows) {
+      const amount = Math.round(Number(r.amount) || 0);
+      const cat = byCode.get(r.code);
+      if (amount <= 0 || !cat) continue; // categoria a fost ștearsă sau suma pusă pe 0
+      if (r.type === 'cheltuiala' && r.grp !== 'economii') budgetSum.set(cat.id, (budgetSum.get(cat.id) ?? 0) + amount);
+      if (!r.recurring) continue;
+      recurring++;
+      const ref = doc(this.col('recurring'));
+      const memberId = r.owner === 'eu' ? me : null;
+      ops.push((b) => b.set(ref, {
+        type: r.type, amount, day: r.day, category_id: cat.id, member_id: memberId, description: r.description,
+        active: true, last_generated_month: opts.addThisMonth ? month : null,
+      }));
+      if (opts.addThisMonth) {
+        ops.push((b) => b.set(doc(this.col('transactions')), {
+          type: r.type, amount, date: recurringDateThisMonth(r.day), category_id: cat.id, member_id: memberId,
+          description: r.description, created_by: uid, created_at: serverTimestamp(),
+        }));
+      }
+    }
+    for (const [categoryId, amount] of budgetSum) {
+      budgets++;
+      ops.push((b) => b.set(doc(this.col('budgets'), categoryId), { amount }));
+    }
+    if (opts.emergencyGoal) {
+      const needs = rows.filter((r) => r.grp === 'nevoi').reduce((s, r) => s + (Number(r.amount) || 0), 0);
+      if (needs > 0) {
+        ops.push((b) => b.set(doc(this.col('goals')), { name: 'Fond de urgență', kind: 'urgenta', target_amount: Math.round(needs * 3 / 100) * 100, saved_amount: 0, deadline: null }));
+      }
+    }
+    await this.commitInChunks(ops, (batch, op) => op(batch));
+    return { budgets, recurring };
   }
 
   // ===================== Obiective =====================

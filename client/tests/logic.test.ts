@@ -10,6 +10,7 @@ import { describe, it } from 'node:test';
 import type { Category, Member, MerchantRule, RecurringDoc, TxDoc } from '../src/app/core/models';
 import { buildContext, detectIntent, localAnswer } from '../src/app/logic/advisor';
 import { appHelp } from '../src/app/logic/app-guide';
+import { estimatePlan, planTotals, recurringDateThisMonth, voucherCover } from '../src/app/logic/onboarding';
 import { exportCsv, guessCategoryCode, parseAmount, parseCsv, parseDate, planImport, suggestRuleKeyword } from '../src/app/logic/csv';
 import { DEFAULT_CATEGORIES, newInviteCode } from '../src/app/logic/defaults';
 import { generateDemo } from '../src/app/logic/demo';
@@ -260,5 +261,57 @@ describe('Ghidul aplicației (asistent)', () => {
     assert.equal(appHelp('Unde cheltuim prea mult?'), null);
     assert.equal(appHelp('Cum ne facem un fond de urgenta'), null);
     assert.equal(appHelp('Ce am putea reduce luna asta?'), null);
+  });
+});
+
+describe('Pornirea rapidă (estimarea bugetului)', () => {
+  const base = { adults: 2, children: 1, salaryMine: 6000, salaryPartner: 5000, allowances: 300, otherIncome: 0, fixed: { locuinta: 2000, abonamente: 100 } };
+
+  it('păstrează exact cifrele utilizatorului și estimează restul', () => {
+    const rows = estimatePlan(base);
+    assert.equal(rows.find((r) => r.code === 'locuinta')?.amount, 2000);
+    assert.equal(rows.find((r) => r.code === 'locuinta')?.source, 'tu');
+    assert.equal(rows.find((r) => r.code === 'alimente')?.source, 'estimat');
+    assert.ok(rows.some((r) => r.code === 'educatie'), 'cu un copil estimăm și educația');
+    assert.equal(rows.filter((r) => r.type === 'venit').length, 3);
+  });
+
+  it('nu cheltuie mai mult decât venitul și economisește cel mult 20%', () => {
+    const t = planTotals(estimatePlan(base));
+    assert.equal(t.income, 11300);
+    assert.ok(t.expenses + t.savings <= t.income);
+    assert.ok(t.savings <= 0.2 * t.income);
+    // Venit mic: estimările se micșorează, dar cifrele date rămân.
+    const small = estimatePlan({ ...base, salaryMine: 3000, salaryPartner: 0, allowances: 0, fixed: { locuinta: 1500 } });
+    const ts = planTotals(small);
+    assert.ok(ts.expenses <= ts.income);
+    assert.equal(small.find((r) => r.code === 'locuinta')?.amount, 1500);
+  });
+
+  it('marchează ca recurente doar sumele fixe date de utilizator', () => {
+    const rows = estimatePlan(base);
+    assert.deepEqual(rows.filter((r) => r.recurring).map((r) => r.code).sort(), ['abonamente', 'alocatii', 'locuinta', 'salariu', 'salariu']);
+    assert.equal(rows.find((r) => r.description === 'Salariu')?.owner, 'eu');
+  });
+
+  it('data din luna curentă nu e în viitor', () => {
+    assert.equal(recurringDateThisMonth(10, new Date(2026, 11, 3)), '2026-12-03');
+    assert.equal(recurringDateThisMonth(5, new Date(2026, 11, 14)), '2026-12-05');
+    assert.equal(recurringDateThisMonth(31, new Date(2026, 1, 28)), '2026-02-28');
+  });
+});
+
+describe('Bonuri de masă', () => {
+  it('sunt venit și acoperă bugetul de alimente', () => {
+    const rows = estimatePlan({ adults: 1, children: 0, salaryMine: 4000, salaryPartner: 0, allowances: 0, mealVouchers: 2000, otherIncome: 0, fixed: {} });
+    assert.equal(rows.find((r) => r.code === 'bonuri_masa')?.amount, 2000);
+    assert.ok(rows.find((r) => r.code === 'bonuri_masa')?.recurring);
+    // Estimarea pentru un adult ar fi 1.300 lei, dar bonurile de 2.000 lei se cheltuie oricum pe mâncare.
+    assert.equal(rows.find((r) => r.code === 'alimente')?.amount, 2000);
+    assert.deepEqual(voucherCover(rows), { vouchers: 2000, covered: 2000, fromCash: 0, unused: 0 });
+  });
+  it('importul CSV recunoaște tichetele de masă', () => {
+    assert.equal(guessCategoryCode('Edenred alimentare card tichete', 'venit'), 'bonuri_masa');
+    assert.equal(guessCategoryCode('Tichete de masa aferente salariului', 'venit'), 'bonuri_masa');
   });
 });

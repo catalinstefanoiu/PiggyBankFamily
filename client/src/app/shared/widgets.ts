@@ -103,7 +103,8 @@ export class InsightsComponent {
         </div>
       </div>
     } @else {
-      <p class="muted">Nu există venituri înregistrate pentru această perioadă.</p>
+      <!-- Titlul rămâne vizibil, ca cele două bare goale (luna și media) să nu arate același text de două ori. -->
+      <p class="muted"><strong>{{ title() }}:</strong> încă nu există venituri înregistrate.</p>
     }
   `,
 })

@@ -16,6 +16,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { collection, onSnapshot, query, where, type Unsubscribe } from 'firebase/firestore';
 import { ICON_CHOICES } from '../logic/defaults';
 import { Router } from '@angular/router';
+import { OnboardingService } from '../shared/onboarding.component';
 import { TourService } from '../shared/tour.component';
 import { AuthService } from '../core/auth.service';
 import { DataService } from '../core/data.service';
@@ -165,8 +166,11 @@ interface CategoryForm {
 
     <mat-card>
       <div class="card-head"><h2><mat-icon>restart_alt</mat-icon>Ajutor și pornire de la zero</h2></div>
-      <p class="muted small">Turul ghidat vă arată din nou unde sunt funcțiile principale.</p>
-      <button mat-stroked-button type="button" (click)="tour.start()"><mat-icon>tour</mat-icon>Pornește turul ghidat</button>
+      <p class="muted small">Turul ghidat vă arată din nou unde sunt funcțiile principale. Pornirea rapidă estimează bugetul lunar din câteva cifre (venituri și cheltuieli mari).</p>
+      <div class="btn-row">
+        <button mat-stroked-button type="button" (click)="tour.start()"><mat-icon>tour</mat-icon>Pornește turul ghidat</button>
+        <button mat-stroked-button type="button" (click)="onboarding.start()"><mat-icon>bolt</mat-icon>Pornire rapidă (buget estimat)</button>
+      </div>
       @if (auth.isAdmin()) {
         <p class="muted small">„Restart total” aduce familia la starea unui cont nou: se șterg toate tranzacțiile, bugetele, obiectivele, recurentele, regulile de import, membrii fără cont și conversația cu asistentul (pornește o conversație nouă), iar categoriile revin la cele implicite. Rămân doar conturile, familia și codul de invitație. Recomandăm întâi „Exportă backup JSON”.</p>
         <button mat-flat-button class="danger-btn" type="button" (click)="restarting.set(true); restartText = ''" [disabled]="busy()"><mat-icon>restart_alt</mat-icon>Restart total</button>
@@ -270,6 +274,7 @@ export class SettingsPage {
   /** Textul scris în fereastra de confirmare (trebuie să fie RESTART). */
   protected restartText = '';
   protected readonly tour = inject(TourService);
+  protected readonly onboarding = inject(OnboardingService);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
 

@@ -11,9 +11,10 @@
  * Turul pornește singur o singură dată pentru fiecare utilizator (ținem minte în localStorage)
  * și poate fi reluat oricând din meniul contului sau din Setări.
  */
-import { Component, HostListener, Injectable, computed, effect, signal } from '@angular/core';
+import { Component, HostListener, Injectable, computed, effect, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { OnboardingService } from './onboarding.component';
 
 /** Un pas al turului. */
 interface TourStep {
@@ -118,6 +119,8 @@ export class TourComponent {
     return r && r.bottom + 220 > window.innerHeight ? 'above' : 'below';
   });
 
+  private readonly onboarding = inject(OnboardingService);
+
   constructor(private readonly tour: TourService) {
     // La fiecare pas nou căutăm ținta și o măsurăm.
     effect(() => {
@@ -156,6 +159,8 @@ export class TourComponent {
 
   protected close(): void {
     this.tour.step.set(null);
+    // Familie fără date: după tur oferim „Hai să pornim în 2 minute” (shared/onboarding.component.ts).
+    this.onboarding.offerAfterTour();
   }
 
   /** Esc închide turul; săgețile stânga/dreapta schimbă pasul. */

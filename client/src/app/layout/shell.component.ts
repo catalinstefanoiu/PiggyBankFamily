@@ -22,6 +22,7 @@ import { filter, map } from 'rxjs';
 import { AuthService } from '../core/auth.service';
 import { DataService } from '../core/data.service';
 import { MonthService, ThemeService } from '../core/state.service';
+import { OnboardingComponent } from '../shared/onboarding.component';
 import { TourComponent, TourService } from '../shared/tour.component';
 import { TransactionFormComponent } from '../shared/transaction-form.component';
 
@@ -39,7 +40,7 @@ interface InstallPromptEvent extends Event {
 @Component({
   selector: 'app-shell',
   imports: [
-    RouterOutlet, RouterLink, RouterLinkActive, TransactionFormComponent, TourComponent,
+    RouterOutlet, RouterLink, RouterLinkActive, TransactionFormComponent, TourComponent, OnboardingComponent,
     MatSidenavModule, MatToolbarModule, MatListModule, MatIconModule, MatButtonModule, MatMenuModule, MatTooltipModule, MatDividerModule,
   ],
   template: `
@@ -130,6 +131,7 @@ interface InstallPromptEvent extends Event {
 
     <!-- Turul ghidat (tutorialul): se afișează peste tot restul când e pornit -->
     <app-tour />
+    <app-onboarding />
 
     @if (adding()) {
       <app-transaction-form (closed)="adding.set(false)" (saved)="adding.set(false)" />

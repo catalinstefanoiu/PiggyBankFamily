@@ -485,6 +485,8 @@ export class TransactionsPage {
   protected readonly shown = signal(30);
   /** Parametrul din adresă „?nou=1” (scurtătura „Tranzacție nouă” a aplicației instalate) deschide formularul. */
   readonly nou = input<string>();
+  /** „?importa=1” (din pornirea rapidă) deschide direct importul extrasului CSV. */
+  readonly importa = input<string>();
   protected readonly editing = signal<Transaction | null>(null);
   protected readonly deleting = signal<Transaction | null>(null);
   protected readonly importing = signal(false);
@@ -535,6 +537,9 @@ export class TransactionsPage {
     };
     effect(() => {
       if (this.nou()) this.creating.set(true);
+    });
+    effect(() => {
+      if (this.importa()) this.importing.set(true);
     });
     effect(() => {
       this.dataSource.paginator = this.paginator() ?? null;

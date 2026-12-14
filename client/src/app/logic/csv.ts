@@ -103,6 +103,8 @@ const EXPENSE_RULES: [string, string[]][] = [
 ];
 
 const INCOME_RULES: [string, string[]][] = [
+  // Înaintea salariului: „tichete de masă aferente salariului” sunt bonuri, nu salariu.
+  ['bonuri_masa', ['tichet', 'bonuri de masa', 'bon de masa', 'edenred', 'pluxee', 'sodexo', 'up romania', 'card de masa']],
   ['salariu', ['salariu', 'salary', 'drepturi salariale']],
   ['alocatii', ['alocatie', 'alocatia']],
   ['bonus', ['bonus', 'prima ', 'prime ']],
@@ -110,7 +112,7 @@ const INCOME_RULES: [string, string[]][] = [
 ];
 
 /** Cuvinte care arată că o sumă pozitivă este un venit (dacă fișierul nu are coloană de tip). */
-const INCOME_HINTS = ['salariu', 'alocatie', 'incasare', 'transfer primit', 'dobanda', 'bonus', 'rambursare', 'onorariu'];
+const INCOME_HINTS = ['tichete de masa', 'alimentare card de masa', 'salariu', 'alocatie', 'incasare', 'transfer primit', 'dobanda', 'bonus', 'rambursare', 'onorariu'];
 
 /** Ghicește codul categoriei după descriere; dacă nu găsește nimic: „altele” / „alte_venituri”. */
 export function guessCategoryCode(description: string, type: TxType): string {

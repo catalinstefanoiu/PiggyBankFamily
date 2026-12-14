@@ -11,6 +11,7 @@ import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
+import { OnboardingService } from '../shared/onboarding.component';
 import { DataService } from '../core/data.service';
 import { errorMessage } from '../core/errors';
 import { FORMAT_PIPES, lei, monthLabel, pct, SERIES } from '../core/format';
@@ -33,11 +34,23 @@ import { BudgetProgressComponent, InsightsComponent, KpiComponent, RuleBarCompon
       </div>
       @if (data.loaded() && data.txDocs().length === 0) {
         <!-- Familie fără date: oferim încărcarea datelor demonstrative -->
-        <button mat-flat-button type="button" (click)="loadDemo()" [disabled]="loadingDemo()">
+        <button mat-stroked-button type="button" (click)="loadDemo()" [disabled]="loadingDemo()">
           <mat-icon>dataset</mat-icon>{{ loadingDemo() ? 'Se încarcă…' : 'Încarcă date demo' }}
         </button>
       }
     </div>
+
+    @if (onboarding.isEmpty()) {
+      <!-- Familie nouă: pornirea rapidă (bugete estimate din câteva cifre) -->
+      <section class="ob-cta">
+        <span class="ob-cta-icon"><mat-icon>bolt</mat-icon></span>
+        <div class="ob-cta-text">
+          <h2>Hai să pornim în 2 minute</h2>
+          <p class="muted">Treceți veniturile și câteva cheltuieli mari; aplicația estimează restul și vă propune bugetele lunare.</p>
+        </div>
+        <button mat-flat-button type="button" (click)="onboarding.start()"><mat-icon>play_arrow</mat-icon>Începe acum</button>
+      </section>
+    }
 
     @if (o(); as o) {
       <section class="kpis">
@@ -131,6 +144,7 @@ import { BudgetProgressComponent, InsightsComponent, KpiComponent, RuleBarCompon
 export class DashboardPage {
   protected readonly month = inject(MonthService);
   protected readonly data = inject(DataService);
+  protected readonly onboarding = inject(OnboardingService);
   private readonly toast = inject(ToastService);
 
   /** Toate cifrele paginii; se recalculează singure când se schimbă luna sau datele. */
