@@ -159,7 +159,9 @@ export function planImport(
   const header = rows[0].map(norm);
   const find = (...names: string[]) => header.findIndex((h) => names.some((n) => h.includes(n)));
   const iDate = find('data', 'date');
-  const iDesc = find('descriere', 'description', 'detalii', 'beneficiar', 'explicatie', 'tranzactie');
+  // „tranzactie” doar ca ultimă variantă și nu pe coloana datei (băncile scriu des „Data tranzactie”).
+  const iDescMain = find('descriere', 'description', 'detalii', 'beneficiar', 'explicatie');
+  const iDesc = iDescMain >= 0 ? iDescMain : header.findIndex((h, i) => i !== iDate && h.includes('tranzactie'));
   const iAmount = find('suma', 'amount', 'valoare');
   const iDebit = find('debit');
   const iCredit = find('credit');

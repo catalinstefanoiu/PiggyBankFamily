@@ -32,3 +32,10 @@ export const GEMINI_MODEL = 'gemini-4-hydrogen';
  * de cereri care nu vin din aplicația voastră). Lăsați gol ca să nu folosiți App Check.
  */
 export const APP_CHECK_SITE_KEY = '';
+
+/**
+ * Cheia publică pentru notificări (Web Push / VAPID). Se ia din Firebase Console →
+ * ⚙️ Project settings → Cloud Messaging → „Web Push certificates” → „Generate key pair”.
+ * Nu e secretă. Cât timp e goală, cardul „Notificări” din Setări explică ce lipsește.
+ */
+export const VAPID_KEY = 'BOKerdHHLwO-TonPvfCyTnqAwN2WOv0jjgxTBk2wUd1_cQjcsAr_UzB5a3nF4WadJT-FCR0rmecDE-gfRQik1uI';

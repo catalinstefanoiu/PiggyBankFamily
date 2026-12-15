@@ -11,3 +11,10 @@ server/data/
 firebase-debug.log
 firestore-debug.log
 ui-debug.log
+
+# Materiale locale de învățare (rămân pe calculator, nu urcă pe GitHub)
+.ua/
+docs/reel/
+docs/pusculita-explainer-ro.mp4
+ghid-reel-recapitulare-cod-cu-voce.md
+pronuntie-voce.md

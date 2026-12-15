@@ -241,6 +241,13 @@ interface RecurringFormState {
     }
     @if (importing()) {
       <app-modal title="Importă un extras de cont (CSV)" [width]="importPreview() ? 860 : 640" (closed)="closeImport()">
+        <!-- Bara de progres: arată că importul lucrează (salvarea în cloud poate dura câteva secunde). -->
+        @if (importStage(); as stage) {
+          <div class="import-progress" role="status" aria-live="polite">
+            <mat-progress-bar mode="indeterminate" />
+            <p class="muted small"><mat-icon class="inline">hourglass_top</mat-icon>{{ stage }}</p>
+          </div>
+        }
         @if (!importPreview(); as _) {
           <p class="muted small">
             Exportă extrasul din aplicația băncii în format CSV. Fișierul trebuie să aibă un cap de tabel cu coloanele <strong>data</strong> și
@@ -499,6 +506,8 @@ export class TransactionsPage {
     pendingRecurringForMonth(this.data.recurring(), this.data.transactions(), this.month.month()),
   );
   protected readonly busy = signal(false);
+  /** Ce face importul acum (ex. „Se salvează 14 tranzacții…”); null = nimic în curs. */
+  protected readonly importStage = signal<string | null>(null);
   protected readonly fileName = signal('');
 
   protected type = '';
@@ -585,10 +594,16 @@ export class TransactionsPage {
     const file = (ev.target as HTMLInputElement).files?.[0];
     if (!file) return;
     this.fileName.set(file.name);
+    this.importStage.set(`Se citește fișierul ${file.name}…`);
     const reader = new FileReader();
     reader.onload = () => {
       this.csvText = String(reader.result ?? '');
       this.importResult.set(null);
+      this.importStage.set(null);
+    };
+    reader.onerror = () => {
+      this.importStage.set(null);
+      this.toast.error('Fișierul nu a putut fi citit');
     };
     reader.readAsText(file, 'utf-8');
   }
@@ -631,6 +646,7 @@ export class TransactionsPage {
     const items = (this.importPreview() ?? []).filter((r) => r.include);
     if (items.length === 0) return;
     this.busy.set(true);
+    this.importStage.set(`Se salvează ${items.length} tranzacții în baza de date… Poate dura câteva secunde.`);
     try {
       const newRules = items
         .filter((r) => r.saveRule && r.keyword.trim().length >= 2)
@@ -652,6 +668,7 @@ export class TransactionsPage {
       this.toast.error(errorMessage(err));
     } finally {
       this.busy.set(false);
+      this.importStage.set(null);
     }
   }
 

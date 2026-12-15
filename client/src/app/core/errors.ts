@@ -8,6 +8,10 @@ export class AppError extends Error {}
 
 /** Mesajele pentru codurile de eroare Firebase pe care le putem întâlni. */
 const FIREBASE_MESSAGES: Record<string, string> = {
+  'messaging/permission-blocked': 'Notificările sunt blocate pentru acest site, din setările browserului',
+  'messaging/token-subscribe-failed': 'Dispozitivul nu s-a putut abona la notificări. Încercați din nou',
+  'functions/internal': 'Serverul de notificări nu a răspuns. Verificați că funcțiile sunt publicate',
+  'functions/not-found': 'Funcțiile pentru notificări nu sunt încă publicate',
   'auth/invalid-credential': 'E-mail sau parolă greșită',
   'auth/wrong-password': 'E-mail sau parolă greșită',
   'auth/user-not-found': 'E-mail sau parolă greșită',
@@ -34,6 +38,8 @@ export function errorMessage(err: unknown): string {
   // Erorile Firebase au un câmp `code`, ex. „auth/invalid-credential”.
   const code = (err as { code?: string } | null)?.code;
   if (code && FIREBASE_MESSAGES[code]) return FIREBASE_MESSAGES[code];
+  // Erorile din Cloud Functions au deja mesajul scris în română de funcție.
+  if (code?.startsWith('functions/') && code !== 'functions/internal' && err instanceof Error) return err.message;
   if (code) return `A apărut o eroare (${code})`;
   return err instanceof Error && err.message ? err.message : 'A apărut o eroare neașteptată';
 }

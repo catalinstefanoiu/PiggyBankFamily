@@ -98,6 +98,25 @@ service cloud.firestore {
           && textBetween(request.resource.data.content, 1, 20000);
         allow update: if false;
       }
+
+      // Dispozitivele pe care utilizatorul a pornit notificările (id = token-ul FCM).
+      // Doar proprietarul le vede; Cloud Functions le citesc cu drepturi de administrator.
+      match /devices/{token} {
+        allow read, delete: if signedIn() && request.auth.uid == uid;
+        allow create, update: if signedIn() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['token', 'platform', 'created_at'])
+          && request.resource.data.token == token
+          && request.resource.data.platform in ['android', 'ios', 'desktop'];
+      }
+
+      // Preferințele de notificare: settings/notifications = { budget, recurring, monthly } (true/false).
+      match /settings/{docId} {
+        allow read: if signedIn() && request.auth.uid == uid;
+        allow create, update: if signedIn() && request.auth.uid == uid && docId == 'notifications'
+          && request.resource.data.keys().hasOnly(['budget', 'recurring', 'monthly'])
+          && request.resource.data.values().hasOnly([true, false]);
+        allow delete: if false;
+      }
     }
 
     // ---------- Codurile de invitație: invites/{cod} ----------
@@ -221,6 +240,11 @@ service cloud.firestore {
             || (request.resource.data.last_generated_month is string
               && request.resource.data.last_generated_month.matches('^[0-9]{4}-[0-9]{2}$')));
         allow delete: if isMember(hid);
+      }
+
+      // ----- Alertele de buget deja trimise (scrise doar de Cloud Functions) -----
+      match /alerts/{id} {
+        allow read, write: if false;
       }
 
       // ----- Reguli personalizate pentru import CSV -----

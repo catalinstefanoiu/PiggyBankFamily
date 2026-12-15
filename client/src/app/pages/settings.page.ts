@@ -1,6 +1,6 @@
 /**
  * settings.page.ts — Setări: numele familiei, codul de invitație, conturile din familie,
- * categoriile de venituri și cheltuieli și încărcarea datelor demonstrative.
+ * notificările, categoriile de venituri și cheltuieli și încărcarea datelor demonstrative.
  */
 import { Component, computed, effect, inject, signal, Injector } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -26,6 +26,7 @@ import { GRP_LABEL, todayIso } from '../core/format';
 import type { Category, Grp, MerchantRule, TxType } from '../core/models';
 import { ThemeService, ToastService } from '../core/state.service';
 import { ConfirmComponent, ModalComponent } from '../shared/modal.component';
+import { NotificationsCardComponent } from '../shared/notifications-card.component';
 
 /** Datele din formularul de categorie (id null = categorie nouă). */
 interface CategoryForm {
@@ -39,7 +40,7 @@ interface CategoryForm {
 @Component({
   selector: 'app-settings',
   imports: [
-    FormsModule, ModalComponent, ConfirmComponent,
+    FormsModule, ModalComponent, ConfirmComponent, NotificationsCardComponent,
     MatCardModule, MatButtonModule, MatIconModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatSlideToggleModule, MatListModule, MatTooltipModule,
   ],
   template: `
@@ -122,6 +123,10 @@ interface CategoryForm {
           }
         </ul>
       </mat-card>
+    </section>
+
+    <section class="grid-2">
+      <app-notifications-card />
     </section>
 
     <mat-card>

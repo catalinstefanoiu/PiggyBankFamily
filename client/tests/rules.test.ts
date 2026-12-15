@@ -143,4 +143,22 @@ describe('Reguli Firestore: validarea datelor', () => {
     await assertFails(setDoc(doc(as('ana'), 'households', 'h1', 'rules', 'rl2'), { keyword: 'a', type: 'cheltuiala', category_id: 'alimente' }));
     await assertFails(getDocs(collection(as('dan'), 'households', 'h1', 'rules')));
   });
+
+  it('dispozitivele și preferințele de notificare sunt doar ale proprietarului; alertele, doar ale serverului', async () => {
+    await createFamily(as('ana'), 'ana', 'h1', 'ABC234');
+    await joinFamily(as('dan'), 'dan', 'h1', 'ABC234');
+    const dev = { token: 'tok-1', platform: 'android', created_at: 1 };
+    await assertSucceeds(setDoc(doc(as('ana'), 'users', 'ana', 'devices', 'tok-1'), dev));
+    await assertFails(setDoc(doc(as('ana'), 'users', 'ana', 'devices', 'alt-id'), dev)); // id-ul trebuie să fie chiar token-ul
+    // nici măcar cineva din aceeași familie nu vede dispozitivele altcuiva
+    await assertFails(getDoc(doc(as('dan'), 'users', 'ana', 'devices', 'tok-1')));
+    await assertFails(setDoc(doc(as('dan'), 'users', 'ana', 'devices', 'tok-2'), { ...dev, token: 'tok-2' }));
+
+    await assertSucceeds(setDoc(doc(as('ana'), 'users', 'ana', 'settings', 'notifications'), { budget: false }, { merge: true }));
+    await assertFails(setDoc(doc(as('ana'), 'users', 'ana', 'settings', 'notifications'), { budget: 'nu' }));
+    await assertFails(getDoc(doc(as('dan'), 'users', 'ana', 'settings', 'notifications')));
+
+    await assertFails(getDocs(collection(as('ana'), 'households', 'h1', 'alerts')));
+    await assertFails(setDoc(doc(as('ana'), 'households', 'h1', 'alerts', '2026-12_x_85'), { spent: 1 }));
+  });
 });

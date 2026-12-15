@@ -18,7 +18,10 @@ import { MatSidenavContent, MatSidenavModule } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { SwUpdate, type VersionReadyEvent } from '@angular/service-worker';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { filter, map } from 'rxjs';
+import { APP_VERSION, BUILT_AT } from '../core/version';
 import { AuthService } from '../core/auth.service';
 import { DataService } from '../core/data.service';
 import { MonthService, ThemeService } from '../core/state.service';
@@ -62,7 +65,7 @@ interface InstallPromptEvent extends Event {
           }
         </mat-nav-list>
         <div class="sidebar-foot">
-          <span class="muted small">Pușculița v1.0 · RIP 2026</span>
+          <span class="muted small">Pușculița v{{ version }} · {{ builtAt }}</span>
         </div>
       </mat-sidenav>
 
@@ -147,6 +150,9 @@ export class ShellComponent {
   private readonly data = inject(DataService);
 
   protected readonly adding = signal(false);
+  /** Versiunea și momentul build-ului, afișate jos în meniul lateral (vezi scripts/stamp-version.mjs). */
+  protected readonly version = APP_VERSION;
+  protected readonly builtAt = BUILT_AT;
   /** Pe ecrane mici meniul lateral devine sertar (mod „over”). */
   protected readonly handset = toSignal(inject(BreakpointObserver).observe('(max-width: 899px)').pipe(map((r) => r.matches)), { initialValue: false });
 
@@ -192,6 +198,18 @@ export class ShellComponent {
       window.removeEventListener('offline', setOnline);
       window.removeEventListener('beforeinstallprompt', onInstall);
     });
+    // Versiune nouă publicată: service worker-ul o descarcă în fundal, iar noi propunem reîncărcarea.
+    const sw = inject(SwUpdate);
+    if (sw.isEnabled) {
+      const snack = inject(MatSnackBar);
+      sw.versionUpdates.pipe(filter((e): e is VersionReadyEvent => e.type === 'VERSION_READY'), takeUntilDestroyed()).subscribe(() => {
+        snack.open('Există o versiune nouă a aplicației.', 'Actualizează').onAction().subscribe(() => location.reload());
+      });
+      // Verificăm și când aplicația revine în prim-plan (pe telefon rămâne deschisă zile întregi).
+      const check = () => document.visibilityState === 'visible' && sw.checkForUpdate().catch(() => undefined);
+      document.addEventListener('visibilitychange', check);
+      inject(DestroyRef).onDestroy(() => document.removeEventListener('visibilitychange', check));
+    }
     // Prima intrare a utilizatorului: pornim turul ghidat (o singură dată).
     const uid = this.auth.user()?.id;
     if (uid) this.tour.startOnce(uid);

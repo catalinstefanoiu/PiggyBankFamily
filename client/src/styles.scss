@@ -673,3 +673,7 @@ html.dark {
   background: var(--mat-sys-secondary-container); color: var(--mat-sys-on-secondary-container);
 }
 .ob-note .mat-icon { flex-shrink: 0; }
+
+// Bara de progres din fereastra de import CSV.
+.import-progress { margin: 0 0 16px; }
+.import-progress p { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; }
