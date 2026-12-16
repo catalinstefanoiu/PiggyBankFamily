@@ -320,6 +320,24 @@ mat-icon.inline, .mat-icon.inline { font-size: 18px; width: 18px; height: 18px; 
 .bubble li { margin-bottom: 4px; }
 .msg.user .bubble { background: var(--mat-sys-primary); color: var(--mat-sys-on-primary); border-bottom-right-radius: 6px; }
 .msg:not(.user) .bubble { border-bottom-left-radius: 6px; }
+
+/* ---- Asistent: propuneri (carduri cu „Confirm” / „Renunț” sub răspuns) ---- */
+.msg-body { display: flex; flex-direction: column; gap: 8px; min-width: 0; max-width: 82%; }
+.msg-body .bubble { max-width: 100%; }
+.proposal-card {
+  border: 1px solid var(--mat-sys-outline-variant); border-radius: 12px; padding: 12px;
+  background: var(--mat-sys-surface-container-low); min-width: 0; max-width: 100%; overflow-wrap: anywhere;
+  &.done { opacity: 0.75; }
+}
+.proposal-head { display: flex; align-items: center; gap: 8px; color: var(--mat-sys-primary); .mat-icon { flex-shrink: 0; } strong { color: var(--mat-sys-on-surface); } }
+.proposal-text { margin: 6px 0 0; font-size: 0.93rem; }
+.proposal-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.proposal-state {
+  display: flex; align-items: center; gap: 6px; margin: 8px 0 0; font-size: 0.9rem;
+  .mat-icon { font-size: 18px; width: 18px; height: 18px; }
+  &.ok { color: var(--mat-sys-primary); }
+  &.error { color: var(--mat-sys-error); }
+}
 .typing { display: flex; gap: 4px; padding: 16px 18px; }
 .typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--mat-sys-on-surface-variant); animation: blink 1.2s infinite; }
 .typing i:nth-child(2) { animation-delay: 0.2s; }
@@ -447,6 +465,7 @@ mat-icon.inline, .mat-icon.inline { font-size: 18px; width: 18px; height: 18px; 
   .suggestions .suggest { flex-shrink: 0; }
   .content .mat-mdc-card.chat { height: calc(100dvh - 250px - env(safe-area-inset-bottom)); min-height: 420px; }
   .bubble { max-width: 92%; }
+  .msg-body { max-width: 92%; }
   // Pagina de autentificare: pe telefon formularul e mai important decât prezentarea
   .auth-hero p, .hero-points { display: none; }
   .auth-hero h1 { font-size: 1.7rem; margin: 14px 0 0; }

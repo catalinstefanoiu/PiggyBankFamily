@@ -15,6 +15,7 @@ import {
   budgetStatus,
   computeInsights,
   currentMonth,
+  todayIso,
   goalsWithPlan,
   lei,
   memberStats,
@@ -68,14 +69,16 @@ export function buildContext(data: FinData, household: { name: string; currency:
 }
 
 /** Rezumatul trimis modelului: doar agregate (fără e-mailuri, parole sau descrieri complete de tranzacții). */
-export function snapshotForLLM(ctx: AdvisorContext): Record<string, unknown> {
+export function snapshotForLLM(ctx: AdvisorContext, now = new Date()): Record<string, unknown> {
   const r = (n: number) => Math.round(n);
-  const year = new Date().getFullYear();
+  const year = now.getFullYear();
+  const weekday = ['duminică', 'luni', 'marți', 'miercuri', 'joi', 'vineri', 'sâmbătă'][now.getDay()];
   const adults = ctx.members.filter((m) => m.kind === 'adult').length;
   return {
+    azi: `${todayIso(now)} (${weekday})`, // ca modelul să înțeleagă „ieri”, „pe 3”, „săptămâna trecută”
     moneda: ctx.household.currency,
     luna_analizata: monthLabel(ctx.month),
-    luna_in_curs: ctx.month === currentMonth(),
+    luna_in_curs: ctx.month === currentMonth(now),
     familie: {
       nume: ctx.household.name,
       numar_membri: ctx.members.length,
@@ -442,6 +445,10 @@ Cum lucrezi:
 - Despre investiții dai doar informații generale, educative: ordinea priorităților (datorii scumpe, fond de urgență de 3–6 luni, apoi investiții pe termen lung), diversificare, costuri, orizont de timp și riscuri. Nu recomanzi acțiuni, fonduri sau produse anume ca fiind potrivite pentru ei și nu promiți randamente; pentru decizii personalizate îi îndrumi către un consultant financiar autorizat.
 - Dacă luna analizată este în curs, ții cont că datele ei sunt parțiale și te sprijini pe media lunilor complete.
 - Răspunsurile sunt scurte: cel mult 200 de cuvinte, cu liste cu liniuță și **bold** pentru cifrele importante. Fără tabele și fără titluri.
+- Ai la dispoziție unelte care caută în datele familiei: tranzacțiile unei luni (după categorie, comerciant, membru), totalurile lunii, starea bugetelor și obiectivele. Pentru orice cifră detaliată folosești uneltele; nu inventezi sume și nu aduni singur din memorie.
+- Când utilizatorul vrea să adauge o tranzacție, să schimbe un buget sau să pună bani la un obiectiv, folosești uneltele care încep cu „propune”. Propunerea apare ca un card, iar utilizatorul trebuie să apese „Confirm”: spune-i asta. Nu spui niciodată că ai salvat sau ai modificat ceva.
+- Pentru date relative („ieri”, „pe 3”, „sâmbătă”) folosești data de azi din câmpul „azi” din datele de mai jos și trimiți data exactă (YYYY-MM-DD).
+- Nu repeta o propunere deja făcută. Dacă utilizatorul scrie „da”, „ok” sau „confirm”, îi spui să apese butonul „Confirm” de pe card; nu faci o propunere nouă identică.
 - Răspunzi și la întrebări despre folosirea aplicației („unde găsesc...”, „cum adaug...”), cu drumul exact până la buton, folosind doar ghidul de mai jos. Nu inventa butoane sau pagini care nu apar în ghid.
 
 Ghidul aplicației Pușculița:

@@ -8,7 +8,7 @@
 > (fără emoji), merge pe telefon la 375 px, comentarii în română pentru începători, logica în `logic/` cu teste,
 > orice colecție sau câmp nou intră în `firestore.rules` și în `tests/rules.test.ts`.
 
-Scris pe 14.12.2026. Ultima actualizare: 14.12.2026.
+Scris pe 14.12.2026. Ultima actualizare: 16.12.2026 (secțiunea 5: asistentul devine un sistem cu mai mulți agenți AI, la sugestia profesorului).
 
 ---
 
@@ -16,10 +16,13 @@ Scris pe 14.12.2026. Ultima actualizare: 14.12.2026.
 
 | # | Funcție | De ce acum | Plan Firebase | Efort estimat |
 |---|---|---|---|---|
-| 1 | Scanarea bonului fiscal cu Gemini | cel mai mare efect pentru cel mai puțin efort; arată foarte bine la demonstrație | Spark (gratuit) | 3–4 ore |
-| 2 | Notificări (FCM + Cloud Functions) | alerte de buget, mementouri pentru plăți, rezumatul lunii | **Blaze** | 1–2 zile |
-| 3 | Conturi cu sold (inclusiv cardul de masă) + calendarul plăților | urmare firească după bonurile de masă și tranzacțiile recurente | Spark | 1 zi |
-| 4 | GitHub Actions + App Check | proiect „ca la carte”: verificare automată și protecția cotei Gemini | Spark | 2–3 ore |
+| 1 | **Echipa de agenți AI** (coordonator + specialiști + verificator) în Cloud Functions cu Genkit | răspunsul la „asistentul e cam limitat”; secțiunea 5, etapa 2 | Blaze | 2–3 zile |
+| 2 | Scanarea bonului fiscal cu Gemini (devine agentul „Contabil”) | cel mai mare efect pentru cel mai puțin efort; arată foarte bine la demonstrație | Blaze | 3–4 ore |
+| 3 | **App Check** cu reCAPTCHA | Google îl forțează automat pentru AI Logic pe **21.01.2027**; fără el asistentul trece pe motorul local | Blaze | 1–2 ore |
+| 4 | Conturi cu sold (inclusiv cardul de masă) + calendarul plăților | urmare firească după bonurile de masă și tranzacțiile recurente | Blaze | 1 zi |
+| 5 | GitHub Actions | proiect „ca la carte”: verificare automată la fiecare modificare | gratuit | 1–2 ore |
+
+Notificările (15.12.2026) și asistentul cu unelte (16.12.2026, etapa 1 din secțiunea 5.4) sunt gata: vezi „Făcut” la final.
 
 Restul ideilor sunt grupate mai jos, fără ordine strictă.
 
@@ -112,11 +115,113 @@ Restul ideilor sunt grupate mai jos, fără ordine strictă.
 
 ---
 
-## 5. Asistentul AI
+## 5. Asistentul AI: de la un singur chatbot la o echipă de agenți
 
-- **Asistentul poate face acțiuni** (Gemini function calling): „Adaugă 50 lei la cafea”, „Setează bugetul la restaurante pe 600 lei”. Asistentul propune acțiunea, iar ea se execută doar după confirmarea utilizatorului.
-- **Analiza lunară proactivă,** trimisă ca notificare (vezi secțiunea 1).
-- **Context mai bun:** obiectivele, recurentele și bonurile de masă trimise în rezumatul pentru Gemini (`snapshotForLLM`).
+> Sugestia profesorului (15.12.2026): asistentul actual e „cam limitat”; direcția propusă este un
+> sistem cu **mai mulți agenți AI**.
+
+### 5.1 Ce face asistentul acum și de ce e limitat
+
+Acum asistentul este **un singur model** (Gemini), cu **un singur prompt** și **o singură cerere** per întrebare.
+Primește un rezumat JSON cu sume agregate (`snapshotForLLM`) și răspunde în text.
+
+| Limita | Ce înseamnă pentru utilizator |
+|---|---|
+| **Doar vorbește, nu face nimic** | Îți spune „reduceți restaurantele”, dar nu poate seta bugetul și nici adăuga o tranzacție. |
+| **Vede doar totaluri** | Nu poate răspunde la „cât am dat la Lidl în noiembrie?” sau „ce abonamente noi am?”. |
+| **Un generalist pentru toate** | Același prompt pentru buget, economii, credite și ajutor în aplicație: răspunsuri generale. |
+| **Doar reactiv** | Lucrează doar când îl întrebi; nu observă singur o cheltuială dublată sau o factură mai mare. |
+| **Nimeni nu verifică cifrele** | Dacă modelul greșește o sumă, utilizatorul nu află. |
+| **Fără memorie** | Uită preferințele familiei („vrem să strângem pentru mașină”) după 12 mesaje. |
+
+### 5.2 Ce înseamnă „mai mulți agenți AI” (sistem multi-agent)
+
+Un **agent** este un model AI care are **un rol**, **un set de unelte** (funcții pe care le poate apela,
+de exemplu „citește tranzacțiile din noiembrie” sau „setează bugetul”) și **un obiectiv**. Decide singur
+ce unealtă folosește, primește rezultatul și continuă până termină sarcina.
+
+Un **sistem multi-agent** pune mai mulți astfel de agenți să lucreze împreună, ca o echipă. Tiparele folosite:
+
+| Tipar | Pe scurt | La noi |
+|---|---|---|
+| **Coordonator + specialiști** (orchestrator / router) | Un agent primește întrebarea, o împarte și cheamă specialiștii potriviți, apoi combină răspunsurile. | „Consilierul” cheamă Analistul, Bugetarul sau Planificatorul. |
+| **Unelte** (function calling / tool use) | Modelul nu ghicește cifrele: cere date exacte prin funcții. | Funcțiile din `logic/finance.ts`, deja testate. |
+| **Om în buclă** (human-in-the-loop) | Agentul **propune** o acțiune; ea se execută doar după „Confirm”. | „Setez bugetul la Restaurante pe 600 lei?” → Confirm / Renunț. |
+| **Verificator** (critic / reflection) | Un al doilea agent verifică răspunsul înainte să ajungă la utilizator. | Compară sumele din răspuns cu cele calculate de cod. |
+| **Agenți proactivi, pe evenimente** | Pornesc singuri la un eveniment sau la o oră fixă. | La fiecare tranzacție nouă (Cloud Functions, ca alertele de buget). |
+| **Memorie comună** | Agenții citesc și scriu în același loc. | Firestore: datele familiei + o colecție nouă de „memorie”. |
+
+**Regula de aur:** calculele le face **codul** (`logic/`, cu teste), iar **AI-ul doar alege, interpretează și explică**.
+Așa răspunsurile au cifre corecte, chiar dacă modelul greșește uneori la aritmetică.
+
+### 5.3 Echipa propusă pentru Pușculița
+
+| Agent | Rol | Unelte (funcții) | Când lucrează |
+|---|---|---|---|
+| **Consilierul** (coordonator) | Primește întrebarea, decide ce specialiști cheamă, scrie răspunsul final în română. | ceilalți agenți, folosiți ca unelte | la fiecare întrebare din chat |
+| **Analistul** | „Unde se duc banii?”: cheltuieli pe categorii, comercianți, comparații între luni, tendințe. | `getTransactions(filtru)`, `getCategoryTotals(lună)`, `compareMonths`, `findSubscriptions` | chemat de Consilier |
+| **Bugetarul** | Bugete, regula 50/30/20, propuneri și reechilibrare. | `getBudgets`, `proposeBudgets`, `rebalance`, **`setBudget`** (cu confirmare) | chemat de Consilier |
+| **Planificatorul** | Obiective, fond de urgență, „ne permitem asta?”, dobândă compusă, credite. | `getGoals`, `goalPlan`, `simulatePurchase`, **`addContribution`** (cu confirmare) | chemat de Consilier |
+| **Contabilul** | Transformă text liber, voce sau **poza bonului** într-o tranzacție (Gemini citește imaginea). | `guessCategory` (regulile CSV existente), **`addTransaction`** (cu confirmare) | buton „Scanează bonul”, mesaj în chat, bot Telegram |
+| **Paznicul** | Observă anomalii: tranzacție dublată, sumă neobișnuită, abonament nou, factură scumpită („scumpiri tăcute”). | `recentTransactions`, `categoryHistory`, `notifyHousehold` | Cloud Function la fiecare tranzacție nouă (lângă `budgetAlerts`) |
+| **Raportorul** | Scrie „ședința de buget” lunară în limbaj natural și o trimite ca notificare. | `monthlyReport`, `insights` | pe 1 ale lunii (lângă `monthlySummaryJob`) |
+| **Verificatorul** | Verifică răspunsul final: sumele se potrivesc cu datele, nu recomandă produse financiare anume, fără emoji, sub 200 de cuvinte. Dacă nu trece, îl trimite înapoi Consilierului o singură dată. | `checkNumbers(răspuns, date)` (cod, nu AI) + o verificare AI scurtă | după fiecare răspuns |
+
+Exemplu de drum al unei întrebări: „Putem merge în concediu de 4.500 lei în august?”
+
+1. **Consilierul** cheamă **Analistul**: media cheltuielilor pe ultimele 3 luni.
+2. **Consilierul** cheamă **Planificatorul**: cât trebuie pus deoparte pe lună până în august și ce se întâmplă cu fondul de urgență.
+3. **Bugetarul** propune de unde se pot lua banii (de exemplu −150 lei/lună la Restaurante).
+4. **Verificatorul** confirmă cifrele.
+5. Utilizatorul primește răspunsul și un buton „Creează obiectivul «Concediu august» (4.500 lei)”.
+
+În chat apare și cine a lucrat (de exemplu „Analist · Planificator · Bugetar”), ca să fie transparent.
+
+### 5.4 Etapele de implementare
+
+**Etapa 1: asistentul primește unelte (function calling), în browser. 1–2 zile.**
+- Firebase AI Logic suportă **function calling** din SDK-ul web, în modul chat: modelul întoarce numele funcției și argumentele, aplicația o rulează și trimite rezultatul înapoi.
+- Uneltele de **citire** apelează funcțiile existente din `logic/finance.ts` pe datele din `DataService` (fără cod nou de calcul).
+- Uneltele de **scriere** (`addTransaction`, `setBudget`, `addContribution`) nu scriu direct: întorc o **propunere** afișată în chat ca un card cu „Confirm” / „Renunț”. Scrierea se face prin `DataService`, deci trec prin validare și prin `firestore.rules`.
+- Fișiere: `logic/ai-tools.ts` (definițiile uneltelor + teste), `assistant.service.ts` (bucla de apeluri, maximum 5 pași), `assistant.page.ts` (cardul de confirmare).
+
+**Etapa 2: echipa de agenți pe server, cu Genkit, în Cloud Functions. 2–3 zile.**
+- **Genkit** este framework-ul Firebase pentru aplicații AI (Node.js). Are suport pentru sisteme multi-agent: specialiștii sunt definiți ca prompturi separate, iar coordonatorul îi primește ca unelte.
+- Funcție nouă `askAssistant` (callable, `europe-west1`), lângă cele de notificări. Clientul trimite doar întrebarea; serverul citește datele familiei cu Admin SDK, după ce verifică `isMember`.
+- Avantaje față de etapa 1:
+  - cheia și cota Gemini rămân pe server;
+  - limită de întrebări pe utilizator pe zi;
+  - **Genkit Developer UI** arată pas cu pas ce agent a chemat ce unealtă (foarte bun pentru demonstrație);
+  - același cod poate fi folosit și de agenții proactivi.
+- Acțiunile cu confirmare rămân în client: serverul întoarce propunerea, clientul o execută după „Confirm”.
+
+**Etapa 3: agenții proactivi. 1–2 zile.**
+- **Paznicul:** extinde trigger-ul de la `budgetAlerts`. Întâi reguli în cod (duplicat = aceeași sumă și același comerciant în 48 de ore; sumă > 3 × media categoriei; abonament nou), apoi Gemini scrie mesajul notificării.
+- **Raportorul:** extinde `monthlySummaryJob` cu un text scris de AI.
+- **Contabilul:** „Scanează bonul” (secțiunea 2) și, opțional, botul de Telegram (secțiunea 7).
+
+**Etapa 4: memorie și evaluare. 1 zi.**
+- **Memoria familiei:** colecție nouă `households/{hid}/ai_memory/{id}` (de exemplu „obiectiv principal: mașină în 2027”, „nu vrem sfaturi despre investiții”). Agentul propune salvarea, utilizatorul confirmă; se vede și se șterge din Setări.
+- **Jurnalul agenților:** `users/{uid}/agent_runs/{id}` cu ce agenți au lucrat, ce unelte au folosit și cât a durat (fără datele familiei).
+- **Set de evaluare:** 20–30 de întrebări de test pe familia demo, cu răspunsul așteptat (de exemplu „cât am cheltuit la Alimente în noiembrie” → suma exactă). Rulează la fiecare modificare a prompturilor și arată dacă asistentul s-a îmbunătățit sau s-a stricat.
+- Reguli noi în `firestore.rules` + teste în `rules.test.ts`; temă nouă în `logic/app-guide.ts`.
+
+### 5.5 Cost, siguranță și limite
+
+- **Cost:** o întrebare pentru echipa de agenți înseamnă 2–5 apeluri la Gemini în loc de unul. Cu un model rapid (clasa „Flash”), cei 5 $ de credit ajung pentru mii de întrebări. Recomandat: limită zilnică per utilizator și alertă de buget în Google Cloud.
+- **Confidențialitate:** agenții primesc doar ce cer prin unelte, nu toată baza. E-mailurile nu se trimit niciodată. Descrierile tranzacțiilor se trimit doar când întrebarea are nevoie de ele (de exemplu „cât am dat la Lidl?”).
+- **Siguranță:** nicio scriere fără confirmarea utilizatorului; uneltele de scriere trec prin `DataService` și `firestore.rules`; fără recomandări de produse financiare anume; fallback la motorul local dacă Gemini nu răspunde.
+- **App Check** trebuie configurat până pe **21.01.2027**, când Google îl forțează pentru AI Logic.
+
+### 5.6 Ce se poate spune la prezentare
+
+„Asistentul actual e un singur model care primește un rezumat și răspunde. Următorul pas este o echipă de agenți:
+- un **coordonator** care împarte întrebarea către specialiști (analiză, bugete, economii, introducerea datelor);
+- specialiștii folosesc **unelte**, adică funcțiile mele testate, ca să ia cifre exacte;
+- un **verificator** controlează răspunsul;
+- agenți **proactivi** pornesc singuri la evenimente, ca alertele de buget de acum.
+
+Acțiunile, cum ar fi setarea unui buget, se fac doar după confirmarea utilizatorului.”
 
 ---
 
@@ -152,3 +257,9 @@ Restul ideilor sunt grupate mai jos, fără ordine strictă.
   - consum vs economii, backup JSON, mod întunecat, iconițe Material;
   - tur ghidat, „Restart total” (inclusiv conversația cu asistentul), asistentul răspunde și la „unde găsesc...”;
   - pornire rapidă cu buget estimat, bonuri de masă.
+- 14–15.12.2026:
+  - **notificări** (FCM + Cloud Functions în `europe-west1`, planul Blaze): alerte de buget la 85% și 100%, mementouri pentru plățile recurente, rezumatul lunii, test din Setări; merg și pe iPhone, cu aplicația instalată;
+  - versiunea aplicației afișată în meniu + mesaj „Există o versiune nouă”;
+  - bară de progres la importul CSV.
+- 15.12.2026, configurare (nu cod): App Check pentru AI Logic trecut pe „Monitoring” (era forțat și bloca Gemini); credit preplătit de 5 $ în AI Studio pentru Gemini, cerut de planul Blaze.
+- 16.12.2026: **asistentul cu unelte** (etapa 1 din secțiunea 5.4): `logic/ai-tools.ts` cu 8 unelte (5 de citire, 3 de propunere), bucla de function calling în `assistant.service.ts`, carduri „Confirm” / „Renunț” în pagina Asistent, 15 teste noi. Design: `docs/superpowers/specs/2026-12-16-asistent-unelte-design.md`.

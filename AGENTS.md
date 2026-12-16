@@ -20,8 +20,9 @@ answers in Romanian with sums computed from the family’s real data.
 - **Academic context:** master’s course project, *RIP (TIN 2)*, Universitatea Transilvania din
   Brașov (UNITBV). Presented on **15.12.2026**. The owner is a junior developer.
 - **Live site:** https://piggybank-family.web.app (Firebase Hosting, project id `piggybank-family`).
-- **Cost:** Firebase **Spark** (free) plan only. No credit card, no Blaze, so **no Cloud
-  Functions**. Everything runs in the browser + Firebase managed services.
+- **Cost:** Firebase **Blaze** plan since 14.12.2026 (budget alert $8/month in Google Cloud Billing).
+  Needed for **Cloud Functions** (`functions/`: push notifications) and for Gemini, which on Blaze uses
+  prepaid credit in Google AI Studio. Everything else still runs in the browser + Firebase managed services.
 - **Language:** the whole UI, all code comments, error messages, the assistant’s answers and
   the documentation are in **Romanian with diacritics** (ă â î ș ț). The owner writes chat
   messages without diacritics; answer them in Romanian.
@@ -35,7 +36,7 @@ answers in Romanian with sums computed from the family’s real data.
    `shopping_cart`). **No emoji** anywhere in the UI or the assistant’s answers.
 3. **Phone first.** The owner uses the app on an iPhone (Safari, installed as PWA). Every
    screen must work at **375 px** width with no horizontal scrolling.
-4. **Free services only.** Don’t introduce anything that needs billing.
+4. **Keep costs near zero.** The project is on Blaze, but don’t add paid services without asking.
 5. Keep the app **in Romanian**; English only for this file and English documentation.
 
 ---
@@ -105,7 +106,7 @@ pusculita/
 | `firebase.ts` | Initializes app, Auth (`languageCode = 'ro'`), Firestore with `persistentLocalCache` + multi-tab; connects to emulators when `USING_EMULATORS`; optional App Check. |
 | `auth.service.ts` | Sign-in (e-mail, **Google popup on desktop / redirect on phones**), register (new family or invite code), password reset, profile + household signals, `authGuard`. |
 | `data.service.ts` | Listens to all family sub-collections (signals), does **all writes** with validation: transactions, CSV import, budgets, goals, contributions, members, categories, recurring templates, merchant rules, invite code, demo data, `clearAllData`, `resetEverything`, backup export/import. |
-| `assistant.service.ts` | Chat with Gemini (lazy-loaded `firebase/ai`), fallback to local engine, history in `users/{uid}/chat`, `clearHistory()`. |
+| `assistant.service.ts` | Chat with Gemini (lazy-loaded `firebase/ai`) **with tools** (function calling, max 5 steps), fallback to local engine, history in `users/{uid}/chat`, `confirm(proposal)` executes an AI proposal through `DataService`, `clearHistory()`. |
 | `state.service.ts` | `MonthService` (selected month, can’t go into the future), `ThemeService` (dark mode, saved in localStorage), toast service. |
 | `models.ts` | All TypeScript interfaces (Firestore docs + computed view models). |
 | `format.ts` | Romanian formatting (lei, dates `13.12.2026`, percentages), pipes, labels (`GRP_LABEL`, `GOAL_KIND_LABEL`, `GOAL_KIND_ICON`), chart palette `SERIES`. |
@@ -118,6 +119,7 @@ pusculita/
 |---|---|
 | `finance.ts` | Month bounds, monthly totals (needs / wants / savings), 6-month trend, **3-complete-month window averages**, 50/30/20 rule, budget status + end-of-month projection, budget suggestions, member stats, goals plan, recurring helpers, subscriptions detection, automatic **insights**, overview, monthly report. |
 | `advisor.ts` | Local assistant engine: intent detection by regex on text without diacritics (11 financial intents), answers built from real numbers; `SYSTEM_PROMPT` for Gemini; `buildContext`, `snapshotForLLM` (aggregates only). |
+| `ai-tools.ts` | **Assistant tools** for Gemini function calling: `AI_TOOL_DECLARATIONS` (8 tools), `runTool(name, args, ctx)`. Read tools: categories/members, transaction search (month, category, text, member; max 30, largest first), month totals, budget status, goals. Propose tools (`propuneTranzactie`, `propuneBuget`, `propuneContributie`) never write: they return an `ActionProposal` the user confirms in the chat. Name lookup without diacritics (exact, then a single partial match). |
 | `app-guide.ts` | **“How do I…/Where is…”** help for the assistant: 18 topics with exact paths to buttons; `appHelp(message)` (returns `null` for money questions); `APP_GUIDE_FOR_LLM` appended to the Gemini prompt. |
 | `csv.ts` | Bank-statement CSV parser (`,` or `;`, Romanian amounts `1.234,56`, dates `05.12.2026`/`2026-12-05`), category guessing by merchant keywords, merchant rules, duplicate detection, `planImport`, `exportCsv`. |
 | `defaults.ts` | The **25 default categories** (incl. income `bonuri_masa` = meal vouchers, spendable only on food) (code, name, type, group, Material icon), `categoryIcon()` (converts old emoji icons to Material names), `ICON_CHOICES`, `PROTECTED_CODES`, member colors, goal kinds, `newInviteCode()` (6 chars, no 0/O/1/I). |
@@ -207,6 +209,15 @@ Flow for each question (`assistant.service.ts`):
    only** (no e-mails, no account names, no transaction descriptions). Last 12 messages are sent as history.
 3. On any error (offline, quota, emulator mode) → **local engine** `localAnswer()` + a notice explaining why.
 4. Both messages are saved in `users/{uid}/chat`.
+
+**Tools (since 16.12.2026, `logic/ai-tools.ts`).** Gemini gets 8 function declarations. When it calls one,
+`AssistantService` runs `runTool` on `DataService.finData()` in the browser and sends the result back
+(max 5 rounds). Read tools give exact figures; `cautaTranzactii` also sends the **descriptions** of the
+matching transactions (approved by the owner; e-mails are never sent). Propose tools only return an
+`ActionProposal`; the Assistant page shows it as a card with **Confirm** / **Renunț** and only
+**Confirm** writes (`addTransaction`, `setBudget`, `contribute`). Proposals live in memory only (lost on reload).
+The local engine has no tools and no proposals. Next step (ROADMAP §5.4, stage 2): move this to a Cloud
+Function with Genkit and split it into several agents.
 
 Local engine order: `appHelp()` first (questions about using the app, works even with no data)
 → “no data yet” message → financial intent (`invest`, `emergency`, `subscriptions`,

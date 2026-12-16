@@ -2,6 +2,8 @@
  * assistant.page.ts — pagina Asistent AI: conversația cu „Pușculița AI” și, alături,
  * analiza automată a lunii (sfaturile calculate în logic/finance.ts).
  * Răspunsurile vin de la Gemini (Firebase AI Logic) sau, ca rezervă, de la motorul local.
+ * Când Gemini propune o acțiune (tranzacție, buget, contribuție), sub răspuns apare un card cu
+ * „Confirm” / „Renunț”; doar „Confirm” salvează ceva.
  */
 import { Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -17,9 +19,17 @@ import { DataService } from '../core/data.service';
 import { errorMessage } from '../core/errors';
 import { FORMAT_PIPES } from '../core/format';
 import type { ChatMessage } from '../core/models';
+import type { ActionProposal } from '../logic/ai-tools';
 import { MonthService, ToastService } from '../core/state.service';
 import { computeInsights } from '../logic/finance';
 import { InsightsComponent } from '../shared/widgets';
+
+/** Un card de propunere și starea lui pe ecran. */
+interface ProposalView {
+  p: ActionProposal;
+  state: 'asteptare' | 'salvare' | 'salvat' | 'anulat' | 'eroare';
+  error?: string;
+}
 
 @Component({
   selector: 'app-assistant',
@@ -31,7 +41,7 @@ import { InsightsComponent } from '../shared/widgets';
     <div class="page-head">
       <div>
         <h1>Asistent AI</h1>
-        <p class="muted">Întreabă orice despre bugetul familiei. Asistentul vede totalurile, categoriile, bugetele și obiectivele voastre.</p>
+        <p class="muted">Întreabă orice despre bugetul familiei. Asistentul caută în datele voastre și poate propune tranzacții, bugete sau contribuții, pe care le confirmați voi.</p>
       </div>
       <div class="actions">
         <mat-chip-set aria-label="Modul asistentului">
@@ -58,7 +68,35 @@ import { InsightsComponent } from '../shared/widgets';
             <div class="msg" [class.user]="m.role === 'user'">
               @if (m.role === 'assistant') {
                 <span class="msg-avatar" aria-hidden="true"><mat-icon>savings</mat-icon></span>
-                <div class="bubble" [innerHTML]="m.content | markdown"></div>
+                <div class="msg-body">
+                  <div class="bubble" [innerHTML]="m.content | markdown"></div>
+                  @for (v of proposalsFor(m); track v.p.id) {
+                    <div class="proposal-card" [class.done]="v.state === 'salvat' || v.state === 'anulat'">
+                      <div class="proposal-head">
+                        <mat-icon>{{ proposalIcon[v.p.kind] }}</mat-icon>
+                        <strong>{{ v.p.title }}</strong>
+                      </div>
+                      <p class="proposal-text">{{ v.p.summary }}</p>
+                      @switch (v.state) {
+                        @case ('salvat') {
+                          <p class="proposal-state ok"><mat-icon>check_circle</mat-icon>Salvat</p>
+                        }
+                        @case ('anulat') {
+                          <p class="proposal-state muted"><mat-icon>block</mat-icon>Anulat</p>
+                        }
+                        @default {
+                          @if (v.state === 'eroare') {
+                            <p class="proposal-state error"><mat-icon>error</mat-icon>{{ v.error }}</p>
+                          }
+                          <div class="proposal-actions">
+                            <button mat-button type="button" (click)="dismiss(v)" [disabled]="v.state === 'salvare'">Renunț</button>
+                            <button mat-flat-button type="button" (click)="confirm(v)" [disabled]="v.state === 'salvare'"><mat-icon>check</mat-icon>Confirm</button>
+                          </div>
+                        }
+                      }
+                    </div>
+                  }
+                </div>
               } @else {
                 <div class="bubble">{{ m.content }}</div>
               }
@@ -108,6 +146,15 @@ export class AssistantPage {
   protected readonly model = this.assistant.mode.model;
   protected text = '';
 
+  /** Propunerile asistentului, după created_at-ul mesajului la care au apărut (doar în sesiunea curentă). */
+  private readonly proposals = signal<Map<number, ProposalView[]>>(new Map());
+  /** Iconița cardului, după tipul propunerii. */
+  protected readonly proposalIcon: Record<ActionProposal['kind'], string> = {
+    tranzactie: 'receipt_long',
+    buget: 'account_balance_wallet',
+    contributie: 'savings',
+  };
+
   /** Întrebările-exemplu afișate ca butoane. */
   protected readonly suggestions = [
     'Unde cheltuim prea mult?',
@@ -141,6 +188,11 @@ export class AssistantPage {
     try {
       const r = await this.assistant.ask(message, this.month.month());
       if (r.notice) this.toast.show(r.notice);
+      if (r.proposals.length > 0) {
+        const map = new Map(this.proposals());
+        map.set(r.createdAt, r.proposals.map((p) => ({ p, state: 'asteptare' as const })));
+        this.proposals.set(map);
+      }
     } catch (err) {
       this.toast.error(errorMessage(err));
     } finally {
@@ -149,8 +201,39 @@ export class AssistantPage {
     }
   }
 
+  /** Cardurile de propunere afișate sub un mesaj al asistentului. */
+  protected proposalsFor(m: ChatMessage): ProposalView[] {
+    return m.created_at === undefined ? [] : (this.proposals().get(m.created_at) ?? []);
+  }
+
+  /** Schimbă starea unui card (creăm o hartă nouă, ca Angular să redeseneze). */
+  private setState(v: ProposalView, state: ProposalView['state'], error?: string): void {
+    v.state = state;
+    v.error = error;
+    this.proposals.set(new Map(this.proposals()));
+  }
+
+  /** „Confirm”: abia acum se salvează acțiunea propusă. */
+  protected async confirm(v: ProposalView): Promise<void> {
+    if (v.state === 'salvare' || v.state === 'salvat') return; // al doilea clic nu mai salvează o dată
+    this.setState(v, 'salvare');
+    try {
+      await this.assistant.confirm(v.p);
+      this.setState(v, 'salvat');
+      this.toast.show('Salvat.');
+    } catch (err) {
+      this.setState(v, 'eroare', errorMessage(err));
+    }
+  }
+
+  /** „Renunț”: nu se salvează nimic. */
+  protected dismiss(v: ProposalView): void {
+    if (v.state !== 'salvare') this.setState(v, 'anulat');
+  }
+
   /** „Conversație nouă”: șterge istoricul. */
   protected async clear(): Promise<void> {
+    this.proposals.set(new Map());
     try {
       await this.assistant.clearHistory();
     } catch (err) {

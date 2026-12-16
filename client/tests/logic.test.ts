@@ -8,12 +8,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { Category, Member, MerchantRule, RecurringDoc, TxDoc } from '../src/app/core/models';
-import { buildContext, detectIntent, localAnswer } from '../src/app/logic/advisor';
+import { SYSTEM_PROMPT, buildContext, detectIntent, localAnswer, snapshotForLLM } from '../src/app/logic/advisor';
 import { appHelp } from '../src/app/logic/app-guide';
 import { estimatePlan, planTotals, recurringDateThisMonth, voucherCover } from '../src/app/logic/onboarding';
 import { exportCsv, guessCategoryCode, parseAmount, parseCsv, parseDate, planImport, suggestRuleKeyword } from '../src/app/logic/csv';
 import { DEFAULT_CATEGORIES, newInviteCode } from '../src/app/logic/defaults';
 import { generateDemo } from '../src/app/logic/demo';
+import { AI_TOOL_DECLARATIONS, findCategory, finalReply, runTool, type ToolCtx } from '../src/app/logic/ai-tools';
 import {
   budgetStatus,
   computeInsights,
@@ -313,5 +314,197 @@ describe('Bonuri de masă', () => {
   it('importul CSV recunoaște tichetele de masă', () => {
     assert.equal(guessCategoryCode('Edenred alimentare card tichete', 'venit'), 'bonuri_masa');
     assert.equal(guessCategoryCode('Tichete de masa aferente salariului', 'venit'), 'bonuri_masa');
+  });
+});
+
+// ---------- Uneltele asistentului AI (logic/ai-tools.ts) ----------
+
+/** Contextul uneltelor pentru teste: luna iunie 2026, id-uri de propunere p1, p2... */
+function toolCtx(data: FinData): ToolCtx {
+  let n = 0;
+  return { data, month: '2026-06', now: NOW, nextId: () => `p${++n}` };
+}
+
+/** Familie de test pentru unelte: 2 mese în oraș, o cumpărătură la piață, un buget și un obiectiv. */
+function toolData(): FinData {
+  const data = dataWith(
+    [
+      ['restaurante', 120, '2026-06-03', 'm1'],
+      ['restaurante', 80, '2026-06-10'],
+      ['alimente', 300, '2026-06-05'],
+    ],
+    {
+      budgets: [{ category_id: 'restaurante', amount: 450 }],
+      goals: [{ id: 'g1', name: 'Fond de urgență', kind: 'urgenta', target_amount: 10000, saved_amount: 2000, deadline: null }],
+    },
+  );
+  data.transactions[2] = { ...data.transactions[2], description: 'Piața Obor' };
+  return data;
+}
+
+describe('Unelte AI — citire', () => {
+  it('caută tranzacțiile unei categorii, cele mai mari întâi', () => {
+    const r = runTool('cautaTranzactii', { categorie: 'restaurante' }, toolCtx(toolData())).response as any;
+    assert.equal(r.numar, 2);
+    assert.equal(r.total, 200);
+    assert.equal(r.tranzactii[0].suma, 120);
+  });
+
+  it('caută după membru și după text, fără diacritice și fără litere mari', () => {
+    const ctx = toolCtx(toolData());
+    const byMember = runTool('cautaTranzactii', { membru: 'ana' }, ctx).response as any;
+    assert.equal(byMember.numar, 1);
+    assert.equal(byMember.tranzactii[0].suma, 120);
+    const byText = runTool('cautaTranzactii', { text: 'PIATA' }, ctx).response as any;
+    assert.equal(byText.numar, 1);
+    assert.equal(byText.tranzactii[0].descriere, 'Piața Obor');
+  });
+
+  it('dă totalurile lunii din aceleași calcule ca restul aplicației', () => {
+    const data = toolData();
+    const r = runTool('totaluriLuna', {}, toolCtx(data)).response as any;
+    assert.equal(r.cheltuieli_consum, monthTotals(data, '2026-06').expenses);
+  });
+
+  it('arată starea bugetelor, obiectivele și listele de categorii și membri', () => {
+    const ctx = toolCtx(toolData());
+    const b = runTool('stareBugete', {}, ctx).response as any;
+    const rest = b.bugete.find((x: any) => x.categorie === 'Restaurante și livrări');
+    assert.equal(rest.limita, 450);
+    assert.equal(rest.cheltuit, 200);
+    assert.ok('procent' in rest && 'stare' in rest);
+    const g = runTool('obiective', {}, ctx).response as any;
+    assert.deepEqual(g.obiective.map((x: any) => x.nume), ['Fond de urgență']);
+    const l = runTool('listaCategoriiSiMembri', {}, ctx).response as any;
+    assert.equal(l.categorii.length, DEFAULT_CATEGORIES.length);
+    assert.equal(l.membri.length, 2);
+  });
+
+  it('găsește categoria oricum ar fi scrisă', () => {
+    const data = toolData();
+    for (const name of ['Restaurante si livrari', 'restaurante', 'RESTAURANTE']) {
+      const c = findCategory(data, name);
+      assert.ok(!('eroare' in c), name);
+      assert.equal((c as Category).id, 'restaurante');
+    }
+    const missing = findCategory(data, 'xyz') as { eroare: string };
+    assert.match(missing.eroare, /nu există/);
+  });
+
+  it('nu aruncă excepții la luni greșite, unelte necunoscute sau argumente lipsă', () => {
+    const ctx = toolCtx(toolData());
+    assert.ok((runTool('cautaTranzactii', { luna: 'noiembrie' }, ctx).response as any).eroare);
+    assert.ok((runTool('cautaTranzactii', { luna: '2026-13' }, ctx).response as any).eroare);
+    assert.ok((runTool('nuExista', {}, ctx).response as any).eroare);
+    assert.doesNotThrow(() => runTool('totaluriLuna', null, ctx));
+  });
+});
+
+describe('Unelte AI — propuneri', () => {
+  it('propune o tranzacție cu data de azi, fără să o salveze', () => {
+    const r = runTool('propuneTranzactie', { tip: 'cheltuiala', suma: '50', categorie: 'restaurante', descriere: 'cafea' }, toolCtx(toolData()));
+    assert.equal((r.response as any).ok, true);
+    assert.equal(r.proposal?.kind, 'tranzactie');
+    if (r.proposal?.kind !== 'tranzactie') return;
+    assert.equal(r.proposal.input.amount, 50);
+    assert.equal(r.proposal.input.category_id, 'restaurante');
+    assert.equal(r.proposal.input.date, '2026-06-15');
+    assert.equal(r.proposal.input.description, 'cafea');
+    assert.match(r.proposal.summary, /50 lei/);
+    assert.match(r.proposal.summary, /15\.06\.2026/);
+  });
+
+  it('înțelege sumele scrise ca text și refuză textul fără număr', () => {
+    const ctx = toolCtx(toolData());
+    const r = runTool('propuneTranzactie', { tip: 'cheltuiala', suma: '1.200 lei', categorie: 'alimente' }, ctx);
+    assert.equal(r.proposal?.kind === 'tranzactie' && r.proposal.input.amount, 1200);
+    const bad = runTool('propuneTranzactie', { tip: 'cheltuiala', suma: 'mult', categorie: 'alimente' }, ctx);
+    assert.ok((bad.response as any).eroare);
+    assert.equal(bad.proposal, undefined);
+  });
+
+  it('refuză tipul nepotrivit cu categoria și datele din viitor', () => {
+    const ctx = toolCtx(toolData());
+    assert.ok((runTool('propuneTranzactie', { tip: 'venit', suma: 50, categorie: 'restaurante' }, ctx).response as any).eroare);
+    assert.ok((runTool('propuneTranzactie', { tip: 'cheltuiala', suma: 50, categorie: 'alimente', data: '2026-07-01' }, ctx).response as any).eroare);
+  });
+
+  it('propune un buget nou și arată limita veche', () => {
+    const ctx = toolCtx(toolData());
+    const r = runTool('propuneBuget', { categorie: 'restaurante', suma: 600 }, ctx);
+    assert.equal(r.proposal?.kind === 'buget' && r.proposal.amount, 600);
+    assert.match(r.proposal!.summary, /450 lei/);
+    assert.match(r.proposal!.summary, /600 lei/);
+    const off = runTool('propuneBuget', { categorie: 'restaurante', suma: 0 }, ctx);
+    assert.equal((off.response as any).ok, true);
+    assert.match(off.proposal!.summary, /fără buget/);
+  });
+
+  it('nu pune buget pe economii sau pe venituri', () => {
+    const ctx = toolCtx(toolData());
+    assert.ok((runTool('propuneBuget', { categorie: 'economii', suma: 500 }, ctx).response as any).eroare);
+    assert.ok((runTool('propuneBuget', { categorie: 'salariu', suma: 500 }, ctx).response as any).eroare);
+  });
+
+  it('propune o contribuție la obiectiv și dă id-uri diferite fiecărei propuneri', () => {
+    const ctx = toolCtx(toolData());
+    const r = runTool('propuneContributie', { obiectiv: 'fond de urgenta', suma: 200 }, ctx);
+    assert.equal(r.proposal?.kind === 'contributie' && r.proposal.goalId, 'g1');
+    const missing = runTool('propuneContributie', { obiectiv: 'mașină', suma: 200 }, ctx);
+    assert.match((missing.response as any).eroare, /Fond de urgență/);
+    const again = runTool('propuneContributie', { obiectiv: 'urgenta', suma: 100 }, ctx);
+    assert.notEqual(again.proposal?.id, r.proposal?.id);
+  });
+});
+
+describe('Unelte AI — declarații, prompt și ajutor', () => {
+  it('declară exact cele 8 unelte și toate sunt cunoscute de runTool', () => {
+    const names = AI_TOOL_DECLARATIONS.map((d) => d.name);
+    assert.deepEqual(names, [
+      'listaCategoriiSiMembri', 'cautaTranzactii', 'totaluriLuna', 'stareBugete', 'obiective',
+      'propuneTranzactie', 'propuneBuget', 'propuneContributie',
+    ]);
+    for (const n of names) {
+      const err = (runTool(n, {}, toolCtx(toolData())).response as any).eroare ?? '';
+      assert.doesNotMatch(err, /necunoscută/, n);
+    }
+  });
+
+  it('promptul cere folosirea uneltelor și confirmarea utilizatorului', () => {
+    assert.match(SYSTEM_PROMPT, /unelte/);
+    assert.match(SYSTEM_PROMPT, /confirm/i);
+  });
+
+  it('ghidul explică ce poate face asistentul', () => {
+    const a = appHelp('ce poate face asistentul?');
+    assert.ok(a);
+    assert.match(a!, /Confirm/);
+  });
+});
+
+describe('Unelte AI — reparații după revizie', () => {
+  it('îi spune modelului data de azi, ca „ieri” sau „pe 3” să fie înțelese corect', () => {
+    const ctx = buildContext(toolData(), { name: 'Test', currency: 'RON' }, '2026-06', NOW);
+    const snap = snapshotForLLM(ctx, NOW);
+    assert.equal(snap['azi'], '2026-06-15 (luni)');
+    assert.match(SYSTEM_PROMPT, /ieri/);
+  });
+
+  it('cere modelului să nu repete o propunere când utilizatorul scrie „da”', () => {
+    assert.match(SYSTEM_PROMPT, /nu repeta/i);
+  });
+
+  it('nu confundă întrebările despre bani cu întrebarea despre asistent', () => {
+    assert.equal(appHelp('Ce poți face ca să economisim mai mult?'), null);
+    assert.equal(appHelp('Ce știi să faci cu banii în plus?'), null);
+    assert.ok(appHelp('Ce poți face?'));
+    assert.ok(appHelp('Ce poate face asistentul?'));
+  });
+
+  it('păstrează cardurile chiar dacă modelul nu scrie niciun text', () => {
+    const p = runTool('propuneBuget', { categorie: 'restaurante', suma: 600 }, toolCtx(toolData())).proposal!;
+    assert.match(finalReply(null, [p])!, /propunerea de mai jos/);
+    assert.equal(finalReply('  Gata.  ', [p]), 'Gata.');
+    assert.equal(finalReply('', []), null);
   });
 });

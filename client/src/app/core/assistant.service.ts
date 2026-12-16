@@ -3,15 +3,18 @@
  *
  * Pentru fiecare întrebare:
  *  1. adunăm contextul financiar al familiei (logic/advisor.ts → buildContext);
- *  2. încercăm modelul Gemini prin Firebase AI Logic (gratuit pe planul Spark), trimițând
- *     instrucțiunile + un rezumat cu sume agregate (fără e-mailuri sau descrieri de tranzacții);
+ *  2. încercăm modelul Gemini prin Firebase AI Logic, trimițând instrucțiunile + un rezumat cu sume
+ *     agregate. Gemini poate cere „unelte” (logic/ai-tools.ts) ca să caute date exacte; căutarea de
+ *     tranzacții îi trimite și descrierile găsite (niciodată e-mailuri). Tot prin unelte poate PROPUNE
+ *     o tranzacție, un buget sau o contribuție, care se salvează doar după „Confirm” (metoda confirm);
  *  3. dacă Gemini nu răspunde (fără internet, limită, neconfigurat), răspunde motorul local;
  *  4. salvăm întrebarea și răspunsul în istoricul personal: users/{uid}/chat.
  */
 import { Injectable, inject, signal } from '@angular/core';
 // SDK-ul AI e importat doar aici, deci se descarcă doar când se deschide pagina Asistent.
-import { GoogleAIBackend, getAI, getGenerativeModel, type Content } from 'firebase/ai';
+import { GoogleAIBackend, getAI, getGenerativeModel, type Content, type FunctionDeclaration, type Part } from 'firebase/ai';
 import { collection, doc, getDocs, limit, onSnapshot, orderBy, query, writeBatch, type Unsubscribe } from 'firebase/firestore';
+import { AI_TOOL_DECLARATIONS, finalReply, runTool, type ActionProposal } from '../logic/ai-tools';
 import { SYSTEM_PROMPT, buildContext, localAnswer, snapshotForLLM } from '../logic/advisor';
 import { AuthService } from './auth.service';
 import { DataService } from './data.service';
@@ -23,7 +26,12 @@ export interface ChatReply {
   reply: string;
   source: 'gemini' | 'local';
   notice?: string; // explicație afișată când am trecut pe motorul local
+  proposals: ActionProposal[]; // acțiunile propuse de Gemini, care așteaptă „Confirm” (gol la motorul local)
+  createdAt: number; // created_at al răspunsului salvat, ca pagina să lege cardurile de mesajul potrivit
 }
+
+/** De câte ori poate cere Gemini unelte pentru o singură întrebare, ca să nu intre într-o buclă fără sfârșit. */
+const MAX_TOOL_STEPS = 5;
 
 @Injectable({ providedIn: 'root' })
 export class AssistantService {
@@ -67,10 +75,15 @@ export class AssistantService {
     let reply: string | null = null;
     let source: ChatReply['source'] = 'local';
     let notice: string | undefined;
+    let proposals: ActionProposal[] = [];
     if (this.mode.mode === 'gemini' && navigator.onLine) {
       try {
-        reply = await this.askGemini(JSON.stringify(snapshotForLLM(ctx)), past, message);
-        if (reply) source = 'gemini';
+        const answer = await this.askGemini(JSON.stringify(snapshotForLLM(ctx)), past, message, month);
+        reply = answer.text;
+        if (reply) {
+          source = 'gemini';
+          proposals = answer.proposals;
+        }
         else notice = 'Modelul nu a oferit un răspuns; am răspuns cu motorul local.';
       } catch (err) {
         console.error('[AI] Gemini indisponibil:', err);
@@ -87,23 +100,57 @@ export class AssistantService {
     batch.set(doc(this.chatCol()), { role: 'user', content: message, source: null, created_at: now });
     batch.set(doc(this.chatCol()), { role: 'assistant', content: reply, source, created_at: now + 1 });
     batch.commit().catch((err) => console.error('[Firestore] istoric:', err));
-    return { reply, source, notice };
+    return { reply, source, notice, proposals, createdAt: now + 1 };
   }
 
-  /** Cererea către Gemini: instrucțiunile + datele familiei + conversația de până acum. */
-  private async askGemini(snapshot: string, past: ChatMessage[], message: string): Promise<string | null> {
-    // Gemini prin „Gemini Developer API” — varianta disponibilă pe planul gratuit Spark.
+  /**
+   * Cererea către Gemini: instrucțiunile + datele familiei + conversația de până acum.
+   * Cât timp modelul cere unelte, le rulăm pe datele din browser și îi trimitem rezultatele (cel mult
+   * MAX_TOOL_STEPS runde). Propunerile făcute pe drum se întorc separat, pentru cardurile din chat.
+   */
+  private async askGemini(snapshot: string, past: ChatMessage[], message: string, month: string): Promise<{ text: string | null; proposals: ActionProposal[] }> {
+    // Gemini prin „Gemini Developer API”, prin Firebase AI Logic.
     const ai = getAI(app, { backend: new GoogleAIBackend() });
     const model = getGenerativeModel(ai, {
       model: GEMINI_MODEL,
       systemInstruction: `${SYSTEM_PROMPT}\n\nDatele financiare actuale ale familiei (JSON):\n${snapshot}`,
+      tools: [{ functionDeclarations: AI_TOOL_DECLARATIONS as FunctionDeclaration[] }],
     });
     // Gemini numește asistentul „model”; istoricul trebuie să înceapă cu un mesaj al utilizatorului.
     const history: Content[] = past.map((m) => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ type: 'text', text: m.content }] }));
     while (history.length > 0 && history[0].role !== 'user') history.shift();
     const chat = model.startChat({ history });
-    const result = await chat.sendMessage(message);
-    return result.response.text().trim() || null;
+
+    let n = 0;
+    const toolCtx = { data: this.data.finData(), month, now: new Date(), nextId: () => `p${Date.now()}-${++n}` };
+    const proposals: ActionProposal[] = [];
+    let result = await chat.sendMessage(message);
+    for (let step = 0; step < MAX_TOOL_STEPS; step++) {
+      const calls = result.response.functionCalls() ?? [];
+      if (calls.length === 0) return { text: finalReply(result.response.text(), proposals), proposals };
+      // Rulăm toate uneltele cerute în pasul ăsta și trimitem răspunsurile împreună.
+      const parts: Part[] = calls.map((call) => {
+        const r = runTool(call.name, call.args, toolCtx);
+        if (r.proposal) proposals.push(r.proposal);
+        return { type: 'functionResponse', functionResponse: { name: call.name, response: r.response } } as Part;
+      });
+      result = await chat.sendMessage(parts);
+    }
+    // Prea mulți pași: folosim textul primit (dacă există), altfel un mesaj scurt.
+    const last = (result.response.functionCalls() ?? []).length === 0 ? result.response.text().trim() : '';
+    return { text: finalReply(last, proposals) ?? 'Nu am reușit să termin analiza; încercați o întrebare mai simplă.', proposals };
+  }
+
+  /** Execută o propunere a asistentului, după ce utilizatorul a apăsat „Confirm”. */
+  async confirm(p: ActionProposal): Promise<void> {
+    switch (p.kind) {
+      case 'tranzactie':
+        return this.data.addTransaction(p.input);
+      case 'buget':
+        return this.data.setBudget(p.categoryId, p.amount);
+      case 'contributie':
+        return this.data.contribute(p.goalId, { amount: p.amount, member_id: p.memberId });
+    }
   }
 
   /** Șterge tot istoricul conversației utilizatorului. */

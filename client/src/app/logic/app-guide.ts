@@ -16,6 +16,10 @@ interface GuideTopic {
 /** Subiectele, de la cel mai specific la cel mai general (primul care se potrivește câștigă). */
 const TOPICS: GuideTopic[] = [
   {
+    match: /asistent.*\b(poate|stie|face)\b|\b(poate|stie) (sa )?(face )?asistent|^ce (poti|stii sa) face(ti|i)?\W*$/,
+    answer: 'În pagina **Asistent**, asistentul caută singur în datele voastre (de exemplu „cât am dat la restaurante în noiembrie?”) și poate **propune** o tranzacție nouă, un buget sau bani puși la un obiectiv („adaugă 50 lei la cafea”, „pune bugetul la restaurante pe 600 lei”). Propunerea apare ca un card și se salvează doar după ce apăsați **Confirm**; cu **Renunț** nu se schimbă nimic.',
+  },
+  {
     match: /recurent|lunar automat|in fiecare luna|se repeta|sablon/,
     answer: 'Tranzacțiile recurente (salariu, chirie, abonamente) sunt în pagina **Tranzacții** → butonul **Recurente**. Acolo adăugați un **Șablon nou** (ziua din lună, suma, categoria). La începutul fiecărei luni, același buton vă arată ce e de generat și le adăugați pe toate cu un clic.',
   },
@@ -90,7 +94,7 @@ const TOPICS: GuideTopic[] = [
 ];
 
 /** Formulări care arată că întrebarea e despre folosirea aplicației, nu despre bani. */
-const HOW_TO = /\b(unde|de unde|cum)\b.*\b(gasesc|gasim|adaug|adaugam|pun|fac|facem|setez|setam|schimb|sterg|import|export|instalez|invit|vad|vedem|este|e|se afla|pornesc|activez|descarc)\b|\boptiune|\bbuton|\bmeniu|\bsetar|\bnu gasesc|\bcum functioneaza aplicatia|\btutorial|\btur ghidat/;
+const HOW_TO = /\b(unde|de unde|cum)\b.*\b(gasesc|gasim|adaug|adaugam|pun|fac|facem|setez|setam|schimb|sterg|import|export|instalez|invit|vad|vedem|este|e|se afla|pornesc|activez|descarc)\b|\boptiune|\bbuton|\bmeniu|\bsetar|\bnu gasesc|\bcum functioneaza aplicatia|\btutorial|\btur ghidat|\bce (poate|stie sa) face asistentul|^ce (poti|stii sa) face(ti|i)?\W*$/;
 
 /** Textul fără diacritice și cu litere mici, ca expresiile să prindă orice variantă. */
 function plain(text: string): string {
